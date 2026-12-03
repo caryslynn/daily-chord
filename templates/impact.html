@@ -18,7 +18,7 @@
 
   <section>
     <h3 class="sec">📈 Market tempo</h3>
-    <p class="note">{% if bench %}Today the {{ bench.name }} is {{ "%+.1f"|format(bench.day) }}%. {% endif %}Biggest movers today are listed first. Each "why it's moving" line compares the stock with its peers and the overall market, then quotes a market headline if one explains the move. Headlines are clues, not proof of cause. Not investment advice.</p>
+    <p class="note">{% if bench %}Today the {{ bench.name }} is {% if bench.day|abs < 0.05 %}flat{% else %}{{ "%+.1f"|format(bench.day) }}%{% endif %}. {% endif %}Biggest movers today are listed first. Each "why it's moving" line compares the stock with its peers and the overall market, then quotes a market headline if one explains the move. Headlines are clues, not proof of cause. Not investment advice.</p>
     <div class="market">
       <div class="mhead"><span>Company</span><span>Price</span><span>Today</span><span>5 days</span><span>Last month</span><span>This week's news</span></div>
       {% for r in market %}

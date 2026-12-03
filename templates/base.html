@@ -51,19 +51,31 @@ try {
         <a class="tab {{ 'on' if mode == 'week' }}" href="{{ url('week') }}">This week</a>
         <a class="tab {{ 'on' if mode == 'impact' }}" href="{{ url('impact') }}">Real-world impact</a>
         <a class="tab {{ 'on' if mode == 'demand' }}" href="{{ url('demand') }}">AI demand</a>
+        <a class="tab {{ 'on' if mode == 'research' }}" href="{{ url('research') }}">Cyber research</a>
         <a class="tab {{ 'on' if mode == 'all' }}" href="{{ url('all') }}">All stories</a>
       </nav>
       <span class="spacer"></span>
       {% block search %}{% endblock %}
       <button class="btn" onclick="document.getElementById('key').showModal()">ⓘ How to read this</button>
       <div class="refresher">
-        <button class="btn" id="refresh-btn" title="{{ 'Re-download the newest edition of the site' if static else 'Fetch every source, stock prices and themes again now' }}">↻ Refresh</button>
+        <button class="btn" id="refresh-btn" title="{{ 'Check for a newer edition of the site' if static else 'Fetch every source, stock prices and themes again now' }}"><span class="ricon">↻</span> <span class="rlabel">Refresh</span> <span class="rcount"></span></button>
         <span class="refresh-status" id="refresh-status" aria-live="polite"></span>
       </div>
     </div>
     {% block subheader %}{% endblock %}
   </div>
 </header>
+{% if breaking %}
+<div class="breaking-bar" role="alert">
+  {% for b in breaking %}
+  <a class="breaking" href="{{ b.link }}" target="_blank" rel="noopener noreferrer">
+    <span class="btag"><span class="live-dot"></span>Breaking</span>
+    <span class="btitle">{{ b.title }}</span>
+    <span class="bmeta">{{ b.sources|length }} outlets · first reported {{ b.first_seen | ago }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
 
 {% block content %}{% endblock %}
 
@@ -91,6 +103,7 @@ try {
       <dt>Real-world impact</dt><dd>How the news shows up in the stock market, and who each story actually affects.</dd>
       <dt>Start here</dt><dd>The front door: why every news source has an angle, and how to check something yourself when it matters.</dd>
       <dt>AI demand</dt><dd>What security products the big AI companies may be shopping for, read from this week's news. A conversation starter, not a forecast.</dd>
+      <dt>Cyber research</dt><dd>What security research labs (CrowdStrike, Wiz, Mandiant, Unit 42 and more) are publishing, kept separate from the news. It maps the research to product areas and flags when labs are ahead of the headlines.</dd>
       <dt>All stories</dt><dd>Everything from the last 2 weeks. Search, filter by company or topic, flip on 🔥 Must-know only, and sort by Newest or Top stories. Filtered views keep their link, so you can share them.</dd>
     </dl>
 
@@ -196,57 +209,62 @@ function tickAgo() {
 tickAgo(); setInterval(tickAgo, 60000);
 </script>
 <script>
-// ---- Refresh: the button, and automatic refresh every 20 minutes ----
+// ---- Refresh: the button, plus an automatic refresh with a live countdown ----
 (() => {
-  const AUTO_MIN = 20;
+  const AUTO_MS = 20 * 60000;
   const isStatic = !!document.body.dataset.static;
-  const built = document.body.dataset.built ? new Date(document.body.dataset.built) : null;
+  const built = document.body.dataset.built || "";
   const btn = document.getElementById("refresh-btn"), status = document.getElementById("refresh-status");
-  const loadedAt = Date.now();
-  let busy = false;
+  const label = btn.querySelector(".rlabel"), count = btn.querySelector(".rcount");
+  let due = Date.now() + AUTO_MS, busy = false, flashUntil = 0;
 
-  const mins = ms => Math.max(0, Math.round(ms / 60000));
-  function showStatus() {
-    if (busy) return;
-    const next = mins(loadedAt + AUTO_MIN * 60000 - Date.now());
-    status.textContent = (built ? `Updated ${mins(Date.now() - built) || "<1"}m ago · ` : "") + `auto-refresh in ${next}m`;
+  const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? Math.ceil(s / 60) + " min" : s + "s"; };
+  const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : Math.round(m / 60) + "h ago"; };
+  function tick() {
+    if (!busy) count.textContent = "auto in " + fmt(due - Date.now());
+    if (Date.now() > flashUntil) status.textContent = built ? "Updated " + ago(built) : "";
+    if (!busy && Date.now() >= due && !document.hidden && !busyReading()) refresh(true);
   }
-
-  // Don't yank the page away while someone is mid-read.
-  const busyReading = () => document.getElementById("key").open
-    || document.querySelector(".card.open")
+  const flash = (msg, ms = 6000) => { status.textContent = msg; flashUntil = Date.now() + ms; };
+  const busyReading = () => document.getElementById("key").open || document.querySelector(".card.open")
     || (document.activeElement && document.activeElement.matches("input, textarea"));
+  const reloadFresh = async () => { try { await fetch(location.href, { cache: "reload" }); } catch (e) {} location.reload(); };
 
   async function refresh(auto) {
-    if (busy) return;
-    busy = true; btn.disabled = true;
+    busy = true; btn.disabled = true; btn.classList.add("spinning");
+    label.textContent = "Refreshing"; count.textContent = "…";
     try {
       if (isStatic) {
-        status.textContent = "Getting the newest edition…";
-        await fetch(location.pathname, { cache: "reload" });  // bypass the browser cache
+        // The website is rebuilt on a schedule; only reload if a newer edition exists.
+        const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
+        if (v.built && v.built !== built) { flash("New edition found, loading…"); return reloadFresh(); }
+        flash("You're up to date. This edition was built " + ago(built) + ".");
       } else {
-        status.textContent = auto ? "Refreshing…" : "Fetching every source, stock prices and themes…";
+        flash(auto ? "Checking for news…" : "Fetching all sources, stock prices and themes…", 600000);
         const before = (await (await fetch("/api/status")).json()).last_refresh;
-        if (!auto) await fetch("/refresh", { method: "POST" });
-        for (let i = 0; !auto && i < 90; i++) {  // wait up to ~3 minutes for the server to finish
-          await new Promise(r => setTimeout(r, 2000));
-          const st = await (await fetch("/api/status")).json();
-          if (!st.running && st.last_refresh !== before) break;
+        if (!auto) {
+          await fetch("/refresh", { method: "POST", redirect: "manual" });
+          for (let i = 0; i < 90; i++) {  // wait up to ~3 minutes for the server to finish
+            await new Promise(r => setTimeout(r, 2000));
+            const st = await (await fetch("/api/status")).json();
+            if (!st.running && st.last_refresh !== before) break;
+          }
         }
+        if (auto && before === built) { flash("You're up to date."); }
+        else return reloadFresh();
       }
-    } catch (e) { /* offline or server hiccup: just reload */ }
-    location.reload();
+    } catch (e) {
+      flash("Couldn't check for updates (offline?). Will try again.");
+    }
+    busy = false; btn.disabled = false; btn.classList.remove("spinning"); label.textContent = "Refresh";
+    due = Date.now() + AUTO_MS;  // clicking (or an auto check) restarts the 20-minute countdown
+    tick();
   }
 
   btn.addEventListener("click", () => refresh(false));
-  setInterval(() => {
-    showStatus();
-    if (Date.now() - loadedAt >= AUTO_MIN * 60000 && !document.hidden && !busyReading()) refresh(true);
-  }, 30000);
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && Date.now() - loadedAt >= AUTO_MIN * 60000 && !busyReading()) refresh(true);
-  });
-  showStatus();
+  document.addEventListener("visibilitychange", tick);
+  setInterval(tick, 1000);
+  tick();
 })();
 
 // ---- On repeat: mark hashtags that started (or stopped) trending in the last 3 hours ----

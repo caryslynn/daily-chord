@@ -3,7 +3,7 @@ import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
-from .config import DB_PATH, MAX_AGE_DAYS, WATCHLIST
+from .config import DB_PATH, MAX_AGE_DAYS, RESEARCH_MAX_AGE_DAYS, WATCHLIST
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS articles (
@@ -52,15 +52,18 @@ def init():
             conn.execute("ALTER TABLE articles ADD COLUMN caution TEXT")
 
 
-def _cutoff() -> str:
-    return (datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)).isoformat()
+LAB = "lab"  # research-lab posts: shown on the Cyber research tab, kept out of the news tabs
+
+
+def _cutoff(kind: str = "") -> str:
+    days = RESEARCH_MAX_AGE_DAYS if kind == LAB else MAX_AGE_DAYS
+    return (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
 
 
 def add_articles(articles: list[dict]) -> int:
-    cutoff = _cutoff()
     rows = []
     for a in articles:
-        if a["published"] < cutoff:
+        if a["published"] < _cutoff(a["kind"]):
             continue
         a = dict(a, companies=",".join(match_companies(f"{a['title']} {a['summary']}")))
         rows.append(a)
@@ -98,9 +101,10 @@ def save_enrichment(article_id: int, r: dict):
         )
 
 
-def query(company=None, category=None, q=None, min_importance=1, limit=150) -> list[sqlite3.Row]:
-    sql = "SELECT * FROM articles WHERE importance >= ?"
-    args: list = [min_importance]
+def query(company=None, category=None, q=None, min_importance=1, limit=150, research=False) -> list[sqlite3.Row]:
+    """News articles by default; research=True returns only research-lab posts."""
+    sql = "SELECT * FROM articles WHERE importance >= ? AND kind " + ("= ?" if research else "!= ?")
+    args: list = [min_importance, LAB]
     if company:
         sql += " AND (',' || companies || ',') LIKE ?"
         args.append(f"%,{company},%")
@@ -129,4 +133,5 @@ def company_counts() -> dict[str, int]:
 
 def prune() -> int:
     with connect() as conn:
-        return conn.execute("DELETE FROM articles WHERE published < ?", (_cutoff(),)).rowcount
+        return conn.execute("DELETE FROM articles WHERE (kind != ? AND published < ?) OR (kind = ? AND published < ?)",
+                            (LAB, _cutoff(), LAB, _cutoff(LAB))).rowcount

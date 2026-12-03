@@ -30,6 +30,7 @@ def build(fetch: bool = True) -> None:
             "index.html": main.start(_request("/")),
             "today.html": main.today(_request("/today")),
             "demand.html": main.demand_page(_request("/demand")),
+            "research.html": main.research_page(_request("/research")),
             "week.html": main.week(_request("/week")),
             "impact.html": main.impact(_request("/impact")),
             "all.html": main.feed(_request("/all")),
@@ -39,6 +40,8 @@ def build(fetch: bool = True) -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(BASE_DIR / "static", OUT / "static")
+    built = main.state["last_refresh"].isoformat() if main.state["last_refresh"] else ""
+    (OUT / "version.json").write_text(f'{{"built": "{built}"}}')  # lets the Refresh button spot a new edition
     for name, response in pages.items():
         (OUT / name).write_bytes(response.body)
         print(f"  wrote public/{name} ({len(response.body) // 1024} KB)")

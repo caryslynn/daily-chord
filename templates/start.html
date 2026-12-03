@@ -23,17 +23,23 @@
   <section>
     <h3 class="sec">🎚️ Every source has an angle</h3>
     <p class="note">No news is perfectly neutral. That doesn't make it wrong, but it shapes what gets covered and how. Here's the usual slant of each kind of source we use:</p>
+    {% set angle_info = [
+      ("vendor", "🏢 Company blogs", "a-vendor", "Usually accurate on facts, but written to make the company look good. They highlight wins and play down problems."),
+      ("newsroom", "📰 Newsrooms", "a-news", "Independent, but they compete for clicks. Headlines can be more dramatic than the story, and early reports often get corrected."),
+      ("research", "🔬 Threat researchers", "a-research", "Often the best technical detail, but they also sell protection against the threats they report."),
+      ("gov", "🏛️ Government", "a-gov", "As official as it gets, but agencies have their own priorities and say only what they choose to make public."),
+      ("aggregator", "🔗 Link-sharing communities", "a-agg", "Great early-warning signal, but the headline is whatever the poster wrote. Always open the actual article.")] %}
+    <p class="note tap-hint">Tap a card to see exactly which sources are in it.</p>
     <div class="angles">
-      <div class="angle a-vendor"><b>🏢 Company blogs <small>{{ kinds.vendor or 0 }} sources</small></b>
-        <p>Usually accurate on facts, but written to make the company look good. They highlight wins and play down problems.</p></div>
-      <div class="angle a-news"><b>📰 Newsrooms <small>{{ kinds.newsroom or 0 }} sources</small></b>
-        <p>Independent, but they compete for clicks. Headlines can be more dramatic than the story, and early reports often get corrected.</p></div>
-      <div class="angle a-research"><b>🔬 Threat researchers <small>{{ kinds.research or 0 }} sources</small></b>
-        <p>Often the best technical detail, but they also sell protection against the threats they report.</p></div>
-      <div class="angle a-gov"><b>🏛️ Government <small>{{ kinds.gov or 0 }} sources</small></b>
-        <p>As official as it gets, but agencies have their own priorities and say only what they choose to make public.</p></div>
-      <div class="angle a-agg"><b>🔗 Link-sharing communities <small>{{ kinds.aggregator or 0 }} source</small></b>
-        <p>Great early-warning signal, but the headline is whatever the poster wrote. Always open the actual article.</p></div>
+      {% for kind, title, cls, desc in angle_info if kinds.get(kind) %}
+      <details class="angle {{ cls }}">
+        <summary><b>{{ title }} <small>{{ kinds[kind]|length }} source{{ 's' if kinds[kind]|length != 1 }}</small></b>
+          <p>{{ desc }}</p><span class="show-src">Show sources ▾</span></summary>
+        <ul class="src-list">
+          {% for name, note in kinds[kind] %}<li><strong>{{ name }}</strong>{% if note %}<span>{{ note }}</span>{% endif %}</li>{% endfor %}
+        </ul>
+      </details>
+      {% endfor %}
     </div>
     <div class="own-bias">
       <b>Daily Chord has blind spots too.</b>

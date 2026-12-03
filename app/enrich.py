@@ -29,6 +29,11 @@ _GOV_DIRECTIVE = (rf"\b({_GOV}\W+(\w+\W+){{0,6}}{_URGE}|{_URGE}\W+(\w+\W+){{0,6}
 _RULES = [  # (category, regex) - first match wins, so the most specific/important go first
     ("AI Security", rf"\b(prompt injection|jailbreak\w*|model (theft|poisoning)|data poisoning|AI (security|safety)|"
                     rf"deepfake\w*|{_AI}\W+(\w+\W+){{0,5}}{_THREAT}|{_THREAT}\W+(\w+\W+){{0,5}}{_AI})\b"),
+    # A big service going dark (cloud, app store, login, payments...). "down" alone is too vague
+    # ("steps down", "cracks down"), so it needs an outage word or "is/went down" phrasing.
+    ("Outage", r"\b(outages?|(is|are|was|were|went|goes|go) (down|offline|dark)(?! to| by| \d)|down for (users|millions|many|everyone|hours)|"
+               r"service (disruption|interruption)s?|widespread (disruption|issues|errors)|knocked offline|"
+               r"(services|users|customers) (can't|cannot|unable to) (log ?in|sign ?in|connect|access)|status page)\b"),
     ("Vulnerability", r"\b(CVE-\d{4}-\d+|vulnerabilit\w*|zero-day|0-day|exploit\w*|patch\w*|RCE|flaw)\b"),
     ("Breach / Attack", r"\b(breach\w*|ransomware|hack(ed|ers?)?|leak\w*|stolen|malware|phishing|APT|botnet|espionage)\b"),
     ("Policy & Legal", _GOV_DIRECTIVE),
@@ -42,7 +47,8 @@ _RULES = [  # (category, regex) - first match wins, so the most specific/importa
     ("Business", r"\b(acqui\w*|funding|raises?|IPO|layoffs?|earnings|valuation|merger)\b"),
     ("Product", r"\b(launch\w*|releas\w*|announc\w*|introduc\w*|update)\b"),
 ]
-BASE_SCORE = {"Vulnerability": 3, "Breach / Attack": 3, "AI Security": 4, "AI & Models": 2,
+HEADLINE_ONLY = {"Outage"}
+BASE_SCORE = {"Outage": 4, "Vulnerability": 3, "Breach / Attack": 3, "AI Security": 4, "AI & Models": 2,
                "Policy & Legal": 2, "Corporate & Leadership": 3, "Business": 2, "Product": 2, "Other": 1}
 
 
@@ -62,7 +68,9 @@ def _first_sentence(text: str, max_words: int = 28, min_words: int = 8) -> str:
 
 def rules_enrich(a) -> dict:
     text = f"{a['title']} {a['summary']}"
-    category = next((cat for cat, rx in _RULES if re.search(rx, text, re.IGNORECASE)), "Other")
+    # Outages must be the headline's subject; summaries mention past outages in passing.
+    category = next((cat for cat, rx in _RULES
+                     if re.search(rx, a["title"] if cat in HEADLINE_ONLY else text, re.IGNORECASE)), "Other")
     score = BASE_SCORE[category]
     if a["companies"]:
         score += 1

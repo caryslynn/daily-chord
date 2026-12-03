@@ -102,6 +102,19 @@ class CisaKevSource(Source):
         return out
 
 
+class LabSource(RSSSource):
+    """A research lab's blog. Skips the marketing posts mixed into most vendor feeds."""
+    MARKETING = re.compile(r"\b(named a leader|magic quadrant|forrester wave|frost radar|award\w*|recogni[sz]ed|webinar|"
+                           r"customer stor\w*|partner\w*|press release|announc\w*|now available|general availability|"
+                           r"introducing|product update|release notes|join us|register|event|conference recap)\b", re.IGNORECASE)
+
+    def __init__(self, name: str, url: str):
+        super().__init__(name, "lab", url)
+
+    def fetch(self) -> list[dict]:
+        return [a for a in super().fetch() if not self.MARKETING.search(a["title"])]
+
+
 SOURCES: list[Source] = [
     # General tech news
     RSSSource("Hacker News", "news", "https://news.ycombinator.com/rss"),
@@ -129,6 +142,20 @@ SOURCES: list[Source] = [
     RSSSource("Unit 42 (Palo Alto)", "vendor", "https://unit42.paloaltonetworks.com/feed/"),
     RSSSource("Cisco Talos", "vendor", "https://blog.talosintelligence.com/rss/"),
     # Government advisories
+    # Research labs: the Cyber research tab (kept out of the news tabs)
+    LabSource("CrowdStrike Blog", "https://www.crowdstrike.com/en-us/blog/feed"),
+    LabSource("Wiz Research", "https://www.wiz.io/feed/rss.xml"),
+    LabSource("Google Threat Intelligence", "https://feeds.feedburner.com/threatintelligence/pvexyqv7v0v"),
+    LabSource("Microsoft Threat Intelligence", "https://www.microsoft.com/en-us/security/blog/topic/threat-intelligence/feed/"),
+    LabSource("Check Point Research", "https://research.checkpoint.com/feed/"),
+    LabSource("SentinelLabs", "https://www.sentinelone.com/labs/feed/"),
+    LabSource("Kaspersky Securelist", "https://securelist.com/feed/"),
+    LabSource("ESET Research", "https://www.welivesecurity.com/en/rss/feed/"),
+    LabSource("Huntress", "https://www.huntress.com/blog/rss.xml"),
+    LabSource("Rapid7", "https://www.rapid7.com/blog/rss/"),
+    LabSource("Trail of Bits", "https://blog.trailofbits.com/feed/"),
+    LabSource("Google Project Zero", "https://googleprojectzero.blogspot.com/feeds/posts/default"),
+    LabSource("Proofpoint", "https://www.proofpoint.com/us/rss.xml"),
     RSSSource("CISA Advisories", "advisory", "https://www.cisa.gov/cybersecurity-advisories/all.xml"),
     CisaKevSource(),
 ]

@@ -39,7 +39,10 @@ First-time setup (already done on this machine):
 - **This week**: stats, big themes, top 5, and top 3 per topic; built for the weekly presentation
 - **Real-world impact**: stock moves next to each company's news, plus stories grouped by who they affect
 - **AI demand**: which cyber product areas this week's news suggests big AI companies need (`app/demand.py`, areas in `config.DEMAND_AREAS`)
+- **Cyber research**: posts from 15 research labs (kept out of the news tabs, 30-day window), mapped to product areas, with a research-vs-news comparison (`app/research.py`)
 - **All stories**: everything, with search, filters, and Newest / Top stories sorting
+
+Breaking news: a story first reported in the last 6 hours by 3+ independent outlets and rated must-know gets a banner on every page and leads Today.
 
 The ↻ Refresh button re-fetches everything (live app) or loads the newest edition (website); pages also auto-refresh every 20 minutes.
 

@@ -20,8 +20,9 @@ from markupsafe import Markup
 from . import market, store
 from .cluster import group_stories, trending_themes
 from .demand import demand
+from .research import analyze
 from .impact import audiences_for, by_audience, market_watch
-from .trust import assess, relevance
+from .trust import assess, independent_sources, relevance
 from . import config
 from .config import AI_MAX_PER_REFRESH, BASE_DIR, CATEGORIES, REFRESH_MINUTES
 from .enrich import BASE_SCORE
@@ -116,7 +117,8 @@ def ago_markup(iso: str) -> Markup:
 
 # Page URLs differ between the live app ("/week") and the static site ("week.html").
 PAGES = {"start": ("/", "index.html"), "today": ("/today", "today.html"), "week": ("/week", "week.html"),
-         "impact": ("/impact", "impact.html"), "demand": ("/demand", "demand.html"), "all": ("/all", "all.html"),
+         "impact": ("/impact", "impact.html"), "demand": ("/demand", "demand.html"),
+         "research": ("/research", "research.html"), "all": ("/all", "all.html"),
          "css": ("/static/style.css", "static/style.css")}
 
 
@@ -174,6 +176,23 @@ def get_stories(company="", category="", q="", min_importance=1, sort="newest") 
     return stories, themes
 
 
+BREAKING_HOURS = 6        # first reported within the last 6 hours...
+BREAKING_MIN_OUTLETS = 3  # ...by at least 3 independent outlets...
+BREAKING_MIN_IMPORTANCE = 4  # ...and must-know or louder
+
+
+def find_breaking(stories: list[dict]) -> list[dict]:
+    """Stories blowing up right now: fresh, important, and picked up fast by several outlets."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=BREAKING_HOURS)).isoformat()
+    hits = [s for s in stories
+            if min(a["published"] for a in s["members"]) >= cutoff
+            and s["importance"] >= BREAKING_MIN_IMPORTANCE
+            and len(independent_sources(s["sources"])) >= BREAKING_MIN_OUTLETS]
+    for s in hits:
+        s["first_seen"] = min(a["published"] for a in s["members"])
+    return sorted(hits, key=lambda s: (len(s["sources"]), s["importance"]), reverse=True)[:2]
+
+
 BRIEF_SIZE = 10
 BRIEF_MAX_PER_TOPIC = 3      # keep the brief varied
 BRIEF_MAX_ADVISORIES = 2     # CISA alerts would otherwise crowd everything out
@@ -189,6 +208,8 @@ def pick_brief(stories: list[dict]) -> list[dict]:
         if len(pool) >= BRIEF_SIZE:
             break
     pool.sort(key=lambda s: (s["importance"], s["relevance"], s["published"]), reverse=True)
+    breaking = find_breaking(stories)
+    pool = breaking + [s for s in pool if s not in breaking]  # breaking news always leads
     picked, per_topic, advisories = [], Counter(), 0
     for s in pool:
         if per_topic[s["category"]] >= BRIEF_MAX_PER_TOPIC:
@@ -225,6 +246,8 @@ NO_FILTERS = {"company": "", "category": "", "q": "", "hot": False, "sort": "new
 
 def _render(request, template, mode, **ctx):
     ctx.setdefault("f", NO_FILTERS)
+    if "breaking" not in ctx:
+        ctx["breaking"] = find_breaking(get_stories()[0])
     return templates.TemplateResponse(request, template, {
         "mode": mode, "companies": store.company_counts(), "categories": CATEGORIES,
         "ai_status": claude.status, "ai_on": claude.enabled, "state": state, "n_sources": len(SOURCES),
@@ -251,7 +274,10 @@ def pick_wire(stories: list[dict]) -> list[dict]:
 def start(request: Request):
     """Landing page: what this is, why every source has an angle, and how to check things yourself."""
     stories, _ = get_stories()
-    kinds = Counter(config.SOURCE_PROFILES.get(src.name, ("newsroom",))[0] for src in SOURCES)
+    kinds: dict[str, list] = {}
+    for src in SOURCES:
+        kind, _, note = config.SOURCE_PROFILES.get(src.name, ("newsroom", None, ""))
+        kinds.setdefault(kind, []).append((src.name, note))
     return _render(request, "start.html", "start", top=pick_brief(stories)[:3], kinds=kinds)
 
 
@@ -263,6 +289,7 @@ def today(request: Request):
 
 
 WEEK_SECTIONS = [
+    ("Outages", ["Outage"]),
     ("AI security", ["AI Security"]),
     ("Vulnerabilities to patch", ["Vulnerability"]),
     ("Breaches & attacks", ["Breach / Attack"]),
@@ -309,6 +336,18 @@ def demand_page(request: Request):
     areas, has_trend = demand(stories)
     return _render(request, "demand.html", "demand", areas=areas, has_trend=has_trend,
                    leaders=config.AI_LEADERS)
+
+
+@app.get("/research")
+def research_page(request: Request):
+    stories, _ = get_stories()
+    posts = [dict(r) for r in store.query(research=True, limit=3000)]
+    # Unit 42 and Talos also appear in the news tabs, but they're research labs too.
+    posts += [dict(r) for r in store.query(limit=5000)
+              if config.SOURCE_PROFILES.get(r["source"], ("",))[0] == "research"]
+    for p in posts:
+        p["summary_line"] = summary_line(p)
+    return _render(request, "research.html", "research", r=analyze(posts, stories, config.RESEARCH_MAX_AGE_DAYS))
 
 
 @app.get("/all")

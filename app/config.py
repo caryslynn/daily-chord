@@ -7,6 +7,7 @@ DB_PATH = BASE_DIR / "data" / "news.db"
 
 REFRESH_MINUTES = int(os.getenv("TECHNEWS_REFRESH_MINUTES", "20"))
 MAX_AGE_DAYS = int(os.getenv("TECHNEWS_MAX_AGE_DAYS", "14"))  # older articles get pruned
+RESEARCH_MAX_AGE_DAYS = 30  # research labs post less often, so the Cyber research tab looks back further
 
 # --- AI enrichment -----------------------------------------------------------
 # "auto" = use Claude if credentials are found, otherwise fall back to rules.
@@ -17,6 +18,7 @@ AI_BATCH_SIZE = 20
 
 # --- Card categories (shared by the rules engine and Claude) -----------------
 CATEGORIES = [
+    "Outage",
     "Vulnerability",
     "Breach / Attack",
     "AI Security",
@@ -83,6 +85,20 @@ SOURCE_PROFILES = {
     "Breaking Defense": ("newsroom", None, "Defense and national-security reporters. Strong on Pentagon and NSA policy, lighter on tech detail."),
     "CyberScoop": ("newsroom", None, "Cyber policy reporters who cover Washington, agencies and the people behind the rules."),
     "The Record": ("newsroom", None, "Recorded Future's newsroom. Editorially independent, strong on nation-state and policy stories."),
+    # Research labs (Cyber research tab). All of them also sell security products.
+    "CrowdStrike Blog": ("research", "CrowdStrike", "CrowdStrike's threat researchers and product team. Strong on adversary tracking, and they sell endpoint and identity protection."),
+    "Wiz Research": ("research", "Wiz", "Cloud security researchers (Wiz is part of Google). Excellent on cloud and AI-infrastructure flaws; they sell cloud security."),
+    "Google Threat Intelligence": ("research", "Google", "Mandiant and Google's threat intel team. Deep nation-state and incident-response work; Google sells security services."),
+    "Microsoft Threat Intelligence": ("research", "Microsoft", "Microsoft's threat hunters. Huge visibility across Windows and cloud; Microsoft sells the defenses."),
+    "Check Point Research": ("research", "Check Point", "Check Point's research arm. Prolific on malware and weekly threat roundups; they sell network and cloud security."),
+    "SentinelLabs": ("research", "SentinelOne", "SentinelOne's research team. Strong on nation-state and AI-related threats; they sell endpoint protection."),
+    "Kaspersky Securelist": ("research", "Kaspersky", "Kaspersky's researchers. Top-tier malware analysis; note the company is banned from US government use."),
+    "ESET Research": ("research", "ESET", "ESET's WeLiveSecurity blog. Solid malware research mixed with consumer safety tips."),
+    "Huntress": ("research", "Huntress", "Researchers focused on small and mid-size businesses; good real-world incident write-ups."),
+    "Rapid7": ("research", "Rapid7", "Vulnerability and exposure researchers; they sell vulnerability management and detection."),
+    "Trail of Bits": ("research", None, "An independent security research and audit firm. Deep technical work on cryptography, AI and blockchain."),
+    "Google Project Zero": ("research", "Google", "Google's elite bug-hunting team. Finds zero-days in everyone's software, including Google's own."),
+    "Proofpoint": ("research", "Proofpoint", "Email and phishing threat researchers; they sell email security."),
     "CISA KEV": ("gov", None, "CISA's list of flaws confirmed to be under attack right now. As official as it gets."),
 }
 
@@ -116,7 +132,7 @@ AUDIENCES = {
         "why": "Risks and changes for anyone building or deploying AI tools.",
     },
     "IT admins": {
-        "icon": "🖥️", "topics": ["Vulnerability"],
+        "icon": "🖥️", "topics": ["Vulnerability", "Outage"],
         "keywords": r"\b(Windows|Microsoft 365|Azure|AWS|Entra|Okta|Chrome|Android|iOS|macOS|update)\b",
         "why": "Updates and configuration changes for systems they run.",
     },
@@ -131,7 +147,7 @@ AUDIENCES = {
         "why": "Deals, earnings, and events that can move a company's value.",
     },
     "Everyday users": {
-        "icon": "👥", "topics": [],
+        "icon": "👥", "topics": ["Outage"],
         "keywords": r"\b(iPhone|Android|WhatsApp|Instagram|Facebook|Gmail|password|scam|account|privacy|consumers?)\b",
         "why": "Things that affect people's own phones, accounts, and privacy.",
     },

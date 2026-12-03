@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Cyber research{% endblock %}
+
+{% set signal_label = {
+  "ahead": ("🔭 Ahead of the news", "ahead", "Labs are publishing about this more than the headlines are. Worth watching before it hits the news."),
+  "both": ("🎶 In step with the news", "both", "Research and news are paying similar attention."),
+  "news": ("📰 Mostly in the news", "news", "Lots of headlines, not much lab research yet. Could be hype, or research that hasn't caught up.")} %}
+
+{% block content %}
+<main class="page">
+  <section class="hero">
+    <div class="eyebrow">🔬 Cyber research · last {{ r.days }} days</div>
+    <h2>What the research labs are finding</h2>
+    <p class="lede">New attacks, techniques and use cases from {{ r.labs|length }} security research teams, and the products they point to.
+      Separate from the news, so you can see what's coming before it hits the headlines.</p>
+    <p class="caveat">Almost every lab here also sells security products, so research can double as marketing. We flag obvious product posts, but read with that in mind.</p>
+    <div class="stats">
+      <div class="stat"><b>{{ r.posts|length }}</b><span>research posts</span></div>
+      <div class="stat pink"><b>{{ r.labs|length }}</b><span>research labs</span></div>
+      <div class="stat green"><b>{{ r.areas | selectattr('signal', 'equalto', 'ahead') | list | length }}</b><span>areas ahead of the news</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h3 class="sec">🗺️ From research to products</h3>
+    <p class="note">Each research post is matched to the same product areas as the AI demand tab. The bars compare how much of the labs' attention
+      goes to each area with how much of the news coverage does (last 2 weeks).
+      <span class="legend"><i class="lg-r"></i> Research <i class="lg-n"></i> News</span></p>
+    <div class="rmap">
+      {% for a in r.areas %}
+      {% set sig = signal_label[a.signal] %}
+      <div class="rcard{% if not a.count %} quiet{% endif %}">
+        <div class="dhead"><span class="dicon">{{ a.icon }}</span><h3>{{ a.name }}</h3></div>
+        <div class="dstats">
+          <span class="rsig {{ sig[1] }}" title="{{ sig[2] }}">{{ sig[0] }}</span>
+          <span>{{ a.count }} research post{{ 's' if a.count != 1 }} · {{ a.news }} news stor{{ 'ies' if a.news != 1 else 'y' }}</span>
+        </div>
+        <div class="bars" role="img" aria-label="Research share {{ '%.0f' % (a.r_share * 100) }} percent, news share {{ '%.0f' % (a.n_share * 100) }} percent">
+          <div class="bar"><span class="bl">Research</span><span class="track"><i class="r" style="width: {{ [a.r_share * 250, 100] | min }}%"></i></span><span class="bv">{{ '%.0f' % (a.r_share * 100) }}%</span></div>
+          <div class="bar"><span class="bl">News</span><span class="track"><i class="n" style="width: {{ [a.n_share * 250, 100] | min }}%"></i></span><span class="bv">{{ '%.0f' % (a.n_share * 100) }}%</span></div>
+        </div>
+        <div class="dprod"><span class="label">Products</span>{% for p in a.products.split(', ') %}<span class="pchip">{{ p }}</span>{% endfor %}</div>
+        {% if a.labs %}<p class="rlabs"><b>Who's researching it:</b> {{ a.labs[:5] | join(', ') }}{% if a.labs|length > 5 %} +{{ a.labs|length - 5 }}{% endif %}</p>{% endif %}
+        {% if a.sellers %}<p class="rsell">Also sell in this space: {{ a.sellers | join(', ') }}</p>{% endif %}
+        {% if a.top %}
+        <ul class="rtop">{% for p in a.top[:2] %}<li><a href="{{ p.link }}" target="_blank" rel="noopener noreferrer">{{ p.title }}</a> <span>{{ p.source }}</span></li>{% endfor %}</ul>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section>
+    <h3 class="sec">🧪 Latest from the labs</h3>
+    <div class="row wrap-row rfilters">
+      <span class="label">Type</span>
+      <a href="#" class="chip on" data-rtype="">All</a>
+      {% for t, n in r.types %}<a href="#" class="chip" data-rtype="{{ t }}">{{ t }} <small>{{ n }}</small></a>{% endfor %}
+    </div>
+    <div class="row wrap-row rfilters">
+      <span class="label">Lab</span>
+      <select id="lab-filter" class="lab-select"><option value="">All labs</option>{% for l in r.labs %}<option>{{ l }}</option>{% endfor %}</select>
+      <span class="count"><span id="rcount">{{ r.posts|length }}</span> posts</span>
+    </div>
+    <ul class="rlist" id="rlist">
+      {% for p in r.posts %}
+      <li class="ritem" data-rtype="{{ p.rtype }}" data-lab="{{ p.source }}">
+        <div class="rmeta"><b>{{ p.source }}</b> · {{ p.published | ago }} · <span class="rtype{% if p.rtype == 'Vendor product post' %} promo{% endif %}">{{ p.rtype }}</span></div>
+        <a class="rtitle" href="{{ p.link }}" target="_blank" rel="noopener noreferrer">{{ p.title }}</a>
+        {% if p.summary_line %}<p class="rsum">{{ p.summary_line }}</p>{% endif %}
+        {% if p.areas %}<div class="rareas">→ {% for a in p.areas[:3] %}<span class="pchip">{{ a }}</span>{% endfor %}</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+</main>
+<script>
+(() => {
+  let rtype = "", lab = "";
+  const items = [...document.querySelectorAll(".ritem")];
+  function apply() {
+    let n = 0;
+    items.forEach(li => { const ok = (!rtype || li.dataset.rtype === rtype) && (!lab || li.dataset.lab === lab); li.hidden = !ok; n += ok; });
+    document.getElementById("rcount").textContent = n;
+    document.querySelectorAll("a[data-rtype]").forEach(c => c.classList.toggle("on", c.dataset.rtype === rtype));
+  }
+  document.querySelectorAll("a[data-rtype]").forEach(c => c.addEventListener("click", e => { e.preventDefault(); rtype = c.dataset.rtype; apply(); }));
+  document.getElementById("lab-filter").addEventListener("change", e => { lab = e.target.value; apply(); });
+})();
+</script>
+{% endblock %}

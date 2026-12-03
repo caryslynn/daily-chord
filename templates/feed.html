@@ -62,6 +62,7 @@
     </li>
     {% endfor %}
   </ol>
+  <button type="button" class="wire-toggle" id="wire-toggle">Show {{ wire|length - 6 }} more</button>
   <a class="wire-more" href="{{ url('all') }}">Everything, newest first →</a>
 </aside>
 {% endif %}
@@ -95,6 +96,11 @@
 </main>
 {% if mode == 'today' %}</div>
 <script>
+document.getElementById("wire-toggle").addEventListener("click", e => {
+  const w = document.querySelector(".wire"); w.classList.toggle("expanded");
+  e.target.textContent = w.classList.contains("expanded") ? "Show fewer" : e.target.dataset.more;
+});
+document.getElementById("wire-toggle").dataset.more = document.getElementById("wire-toggle").textContent;
 // NEW badge on anything from the last hour (computed in the browser, so it stays right between rebuilds).
 document.querySelectorAll(".wl").forEach(li => {
   if (Date.now() - new Date(li.dataset.pub) < 3600e3) {

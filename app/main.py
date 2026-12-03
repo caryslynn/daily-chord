@@ -202,6 +202,7 @@ def pick_brief(stories: list[dict]) -> list[dict]:
 # the code actually uses, so the explanation can never drift from the behavior.
 RANKING_KEY = {
     "importance": config.IMPORTANCE_SCALE,
+    "dynamics": {n: d.split(" · ")[0] for n, d in config.DYNAMICS.items()},
     "rules_base": BASE_SCORE,
     "relevance_topics": config.RELEVANCE_TOPIC_POINTS,
     "relevance_company": config.RELEVANCE_COMPANY_POINTS,

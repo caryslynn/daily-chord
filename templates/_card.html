@@ -10,7 +10,7 @@
     <span class="pill {{ cat_color.get(s.category, 'c-gray') }}">{{ s.category }}</span>
     {% for co in s.companies[:3] %}<span class="pill co">{{ co }}</span>{% endfor %}
     {% if s.companies|length > 3 %}<span class="pill co">+{{ s.companies|length - 3 }}</span>{% endif %}
-    <span class="heat" title="Importance {{ s.importance }}/5">{% for i in range(5) %}{% if i < s.importance %}<b>●</b>{% else %}●{% endif %}{% endfor %}</span>
+    <span class="heat" title="Importance {{ s.importance }}/5 ({{ key.dynamics[s.importance] }})">{% for i in range(5) %}{% if i < s.importance %}<b>●</b>{% else %}●{% endif %}{% endfor %}</span>
   </div>
   <div class="headline">{{ s.title }}</div>
   {% if s.summary_line %}<p class="oneline">{{ s.summary_line }}</p>{% endif %}

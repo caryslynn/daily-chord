@@ -12,12 +12,12 @@
 <main class="page">
   <section class="hero">
     <div class="eyebrow">Real-world impact · last 7 days</div>
-    <h2>What this news means outside the newsroom</h2>
+    <h2>How the news plays out in the real world</h2>
     <p class="lede">How the companies in the news are doing on the stock market, and who each week's stories actually affect.</p>
   </section>
 
   <section>
-    <h3 class="sec">📈 Market watch</h3>
+    <h3 class="sec">📈 Market tempo</h3>
     <p class="note">{% if bench %}Today the {{ bench.name }} is {{ "%+.1f"|format(bench.day) }}%. {% endif %}Biggest movers today are listed first. Each "why it's moving" line compares the stock with its peers and the overall market, then quotes a market headline if one explains the move. Headlines are clues, not proof of cause. Not investment advice.</p>
     <div class="market">
       <div class="mhead"><span>Company</span><span>Price</span><span>Today</span><span>5 days</span><span>Last month</span><span>This week's news</span></div>
@@ -58,8 +58,8 @@
   </section>
 
   <section>
-    <h3 class="sec">🎯 Who this matters to</h3>
-    <p class="note">This week's stories, sorted by who they affect. Each list shows the most important ones first.</p>
+    <h3 class="sec">🎧 Who's listening</h3>
+    <p class="note">Who this week's news matters to, grouped by audience. Each list shows the most important ones first.</p>
     <div class="sections">
       {% for g in groups if g.count %}
       <div class="panel">

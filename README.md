@@ -1,4 +1,6 @@
-# Signal: Tech & Security TL;DR
+# Daily Chord 🎵
+
+Tech & security news, in harmony: a daily brief, a weekly mix, and the real-world impact.
 
 A card feed of tech and security news about the big players, scored for an AI-focused security team.
 
@@ -58,19 +60,15 @@ class XSource(Source):
 ```
 Then add `XSource("X: @someaccount", "social")` to `SOURCES`.
 
-## Sharing it: GitLab Pages (static website)
+## Sharing it: GitHub Pages (static website)
 
 `python -m app.export` fetches the news and writes the whole site as plain HTML to `public/`.
-`.gitlab-ci.yml` runs that in GitLab CI and publishes `public/` with GitLab Pages.
+`.github/workflows/pages.yml` runs that hourly on GitHub Actions and publishes it with GitHub Pages.
 
-One-time setup in GitLab:
-1. Create a **private** project and push this folder to it.
-2. **Settings > General > Visibility > Pages**: "Only project members" (coworkers need project access to view).
-3. **Build > Pipeline schedules**: add one with interval `0 * * * *` so the site refreshes hourly.
-4. Find the site address under **Deploy > Pages**.
-
-Notes:
-- The CI runner needs internet access to reach the news feeds and Yahoo Finance.
-- The news database is carried between runs with the CI cache. If the cache is cleared, the
-  "This week" tab starts over and fills back up within a few days.
+- The site is public but unlisted: search engines are asked not to index it.
+- The news database is carried between runs with the Actions cache. If it's ever evicted,
+  "This week" starts over and fills back up within a few days.
+- GitHub pauses scheduled workflows in repos with no activity for 60 days; re-enable under the Actions tab.
 - Search, filters and sorting run in the browser, so they work on the static site.
+- Stock prices come from Yahoo Finance's free, unofficial endpoint; its terms don't really cover
+  republishing. Fine for a small unlisted site; use a licensed data API for anything bigger.

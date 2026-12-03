@@ -38,6 +38,9 @@ IMPORTANCE_SCALE = {
     1: ("Noise", "Not relevant to security or AI."),
 }
 
+# Musical dynamics shown next to each importance level (just for fun).
+DYNAMICS = {5: "ff · fortissimo", 4: "f · forte", 3: "mf · mezzo-forte", 2: "p · piano", 1: "pp · pianissimo"}
+
 # --- Relevance (0-100): how close a story is to THIS team's focus ------------
 RELEVANCE_TOPIC_POINTS = {
     "AI Security": 45, "Vulnerability": 35, "Breach / Attack": 35, "AI & Models": 25,

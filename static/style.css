@@ -265,3 +265,15 @@ ul.rows { list-style: none; padding: 0; margin: 0; }
 .mwhy a { color: var(--blue-ink); text-decoration: none; font-weight: 600; }
 .mwhy a:hover { text-decoration: underline; }
 .whytag { flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: var(--purple-ink); }
+
+/* ---------- Daily Chord branding ---------- */
+.brand { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; }
+.brand span { background: var(--rainbow); -webkit-background-clip: text; background-clip: text; color: transparent; }
+h1 { background: none; color: inherit; }
+.logo-mark { flex: none; transition: transform .25s; }
+.brand:hover .logo-mark { transform: rotate(-8deg) scale(1.08); }
+.dyn { font-family: Georgia, "Times New Roman", serif; font-weight: 700; color: var(--pink-ink); margin-left: 4px; }
+/* faint staff lines behind the big hero panels */
+.hero { background:
+  repeating-linear-gradient(180deg, transparent 0 15px, rgba(139,92,246,.07) 15px 16px) right 24px top 22px / 46% 80px no-repeat, #fff; }
+.done p::first-letter { color: var(--pink); }

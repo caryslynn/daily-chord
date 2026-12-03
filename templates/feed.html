@@ -13,7 +13,7 @@
 {% block subheader %}
 {% if themes %}
 <nav class="row" aria-label="Trending themes">
-  <span class="label">Trending</span>
+  <span class="label">On repeat</span>
   {% for term, n in themes %}
     <a class="theme t{{ loop.index0 % 4 }}" href="{{ url('all') }}?q={{ term | urlencode }}" title="In headlines from {{ n }} different sources in the last 48h">#{{ term }}</a>
   {% endfor %}
@@ -52,7 +52,7 @@
 <main class="{{ 'brief' if mode == 'today' else 'grid' }}" id="feed">
   {% if mode == 'today' and stories %}
   <div class="intro">
-    <h2>{{ stories|length }} things worth knowing today</h2>
+    <h2>Today's chord: {{ stories|length }} notes worth knowing</h2>
     <p>Picked from {{ total }} stories across {{ n_sources }} sources · about 2 minutes · tap a card for more</p>
   </div>
   {% endif %}
@@ -67,15 +67,15 @@
     {{ c.card(s, number=loop.index) }}
     {% if loop.last %}
     <div class="done">
-      <p>✓ That's today. You're caught up.</p>
-      <a class="btn" href="{{ url('week') }}">See the week so far →</a>
+      <p>♪ That's today's chord. You're in tune.</p>
+      <a class="btn" href="{{ url('week') }}">Play the weekly mix →</a>
     </div>
     {% endif %}
     {% endif %}
   {% else %}
-  <div class="empty">{% if state.running or not state.last_refresh %}Fetching the first batch of news… refresh in a few seconds.{% else %}No stories yet.{% endif %}</div>
+  <div class="empty">{% if state.running or not state.last_refresh %}Tuning up… fetching the first batch of news. Refresh in a few seconds.{% else %}No stories yet.{% endif %}</div>
   {% endfor %}
-  {% if mode == 'all' %}<div class="empty" id="none" hidden>Nothing matches. Try clearing a filter.</div>{% endif %}
+  {% if mode == 'all' %}<div class="empty" id="none" hidden>Nothing in this key. Try clearing a filter.</div>{% endif %}
 </main>
 
 {% if mode == 'all' %}

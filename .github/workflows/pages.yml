@@ -1,0 +1,70 @@
+# Builds Daily Chord as a static website and publishes it with GitHub Pages.
+# Runs hourly, on every push to main, and on demand (Actions tab > "Run workflow").
+#
+# To turn on Claude summaries later: Settings > Secrets and variables > Actions >
+#   New repository secret named ANTHROPIC_API_KEY. No code change needed.
+name: Build and publish Daily Chord
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "7 * * * *"   # every hour at :07 (GitHub may run it a few minutes late)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # Carry the news database between runs so "This week" keeps building up.
+      - name: Restore news database
+        uses: actions/cache/restore@v4
+        with:
+          path: data/news.db
+          key: news-db-${{ github.run_id }}
+          restore-keys: news-db-
+
+      - run: pip install -r requirements.txt
+
+      - name: Fetch news and build the site
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          [ -z "$ANTHROPIC_API_KEY" ] && unset ANTHROPIC_API_KEY   # no key yet: use keyword rules
+          python -m app.export
+
+      - name: Save news database
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/news.db
+          key: news-db-${{ github.run_id }}
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

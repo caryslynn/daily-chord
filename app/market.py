@@ -35,7 +35,7 @@ _lock = threading.Lock()
 
 
 def _fetch(ticker: str) -> dict | None:
-    req = urllib.request.Request(URL.format(ticker=urllib.parse.quote(ticker)), headers={"User-Agent": "Mozilla/5.0 (tech-news-tracker)"})
+    req = urllib.request.Request(URL.format(ticker=urllib.parse.quote(ticker)), headers={"User-Agent": "Mozilla/5.0 (daily-chord)"})
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
             result = json.load(resp)["chart"]["result"][0]

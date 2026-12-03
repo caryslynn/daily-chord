@@ -5,8 +5,8 @@
 {% block content %}
 <main class="page">
   <section class="hero">
-    <div class="eyebrow">Weekly roundup · {{ week_label }}</div>
-    <h2>The week in tech &amp; security</h2>
+    <div class="eyebrow">♫ The weekly mix · {{ week_label }}</div>
+    <h2>This week's greatest hits</h2>
     <div class="stats">
       <div class="stat"><b>{{ stats.stories }}</b><span>stories tracked</span></div>
       <div class="stat pink"><b>{{ stats.must_know }}</b><span>rated must-know</span></div>
@@ -14,14 +14,14 @@
     </div>
     {% if themes %}
     <div class="row wrap-row">
-      <span class="label">Big themes</span>
+      <span class="label">On repeat</span>
       {% for term, n in themes %}<a class="theme t{{ loop.index0 % 4 }}" href="{{ url('all') }}?q={{ term | urlencode }}" title="In headlines from {{ n }} sources this week">#{{ term }} <small>{{ n }} sources</small></a>{% endfor %}
     </div>
     {% endif %}
   </section>
 
   <section>
-    <h3 class="sec">⭐ Top 5 of the week</h3>
+    <h3 class="sec">🎵 Top 5 tracks of the week</h3>
     <div class="brief-list">
       {% for s in top %}{{ c.card(s, number=loop.index) }}{% endfor %}
     </div>

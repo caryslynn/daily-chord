@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Signal · {% block title %}Tech & Security TL;DR{% endblock %}</title>
+{% if static %}<meta name="robots" content="noindex, nofollow">{% endif %}
+<title>Daily Chord · {% block title %}Tech & security, in harmony{% endblock %}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cline x1='20' y1='22' x2='20' y2='4' stroke='%233b82f6' stroke-width='2.4'/%3E%3Cellipse cx='15' cy='22' rx='5.5' ry='4' transform='rotate(-20 15 22)' fill='%23f25cb4'/%3E%3Cellipse cx='15' cy='16' rx='5.5' ry='4' transform='rotate(-20 15 16)' fill='%238b5cf6'/%3E%3Cellipse cx='15' cy='10' rx='5.5' ry='4' transform='rotate(-20 15 10)' fill='%233b82f6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="{{ url('css') }}">
 </head>
 <body>
@@ -28,7 +30,14 @@
   </div>
   <div class="wrap">
     <div class="top">
-      <h1><a href="{{ url('today') }}">Signal</a></h1>
+      <h1><a href="{{ url('today') }}" class="brand"><svg class="logo-mark" viewBox="0 0 32 26" width="32" height="26" aria-hidden="true">
+          <g stroke="#e4def3" stroke-width="1"><line x1="0" y1="5" x2="32" y2="5"/><line x1="0" y1="9" x2="32" y2="9"/><line x1="0" y1="13" x2="32" y2="13"/><line x1="0" y1="17" x2="32" y2="17"/><line x1="0" y1="21" x2="32" y2="21"/></g>
+          <line x1="17.6" y1="17" x2="17.6" y2="1.5" stroke="#3b82f6" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M17.6 1.5 q6 3 4 9" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+          <ellipse cx="13.6" cy="17" rx="4.4" ry="3.1" transform="rotate(-20 13.6 17)" fill="#f25cb4"/>
+          <ellipse cx="13.6" cy="13" rx="4.4" ry="3.1" transform="rotate(-20 13.6 13)" fill="#8b5cf6"/>
+          <ellipse cx="13.6" cy="9" rx="4.4" ry="3.1" transform="rotate(-20 13.6 9)" fill="#3b82f6"/>
+        </svg><span>Daily Chord</span></a></h1>
       <nav class="tabs">
         <a class="tab {{ 'on' if mode == 'today' }}" href="{{ url('today') }}">Today</a>
         <a class="tab {{ 'on' if mode == 'week' }}" href="{{ url('week') }}">This week</a>
@@ -47,21 +56,22 @@
 {% block content %}{% endblock %}
 
 <footer class="pagefoot">
-  Summaries: {{ ai_status }} ·
+  <strong>Daily Chord</strong> · composed from {{ n_sources }} sources · Summaries: {{ ai_status }} ·
   {% if state.running %}refreshing…{% elif state.last_refresh %}news updated {{ state.last_refresh.isoformat() | ago }}{% endif %}
-  {% if static %} · refreshes hourly{% endif %}
+  {% if static %} · re-tuned every hour{% endif %}
 </footer>
 
 <dialog id="key" onclick="if(event.target===this)this.close()">
   <div class="key-body">
     <button class="btn close" onclick="this.closest('dialog').close()">✕</button>
-    <h2>How ranking works</h2>
+    <h2>How the chord is composed</h2>
+    <p class="how">Every story gets a volume (importance), a fit (relevance), and a trust check. Here's exactly how.</p>
 
-    <h3>Importance <small>(1–5 dots): how urgent is it?</small></h3>
+    <h3>Importance <small>(1–5 dots, our "volume"): how urgent is it?</small></h3>
     <table class="scale">
       {% for n, (name, desc) in key.importance.items() %}
       <tr class="i{{ n }}"><td class="sw"><span></span></td><td class="dots">{% for i in range(5) %}{% if i < n %}<b>●</b>{% else %}●{% endif %}{% endfor %}</td>
-        <td><strong>{{ name }}</strong><br>{{ desc }}</td></tr>
+        <td><strong>{{ name }}</strong> <em class="dyn">{{ key.dynamics[n] }}</em><br>{{ desc }}</td></tr>
       {% endfor %}
     </table>
     <p class="how">

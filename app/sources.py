@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import feedparser
 
-USER_AGENT = "tech-news-tracker/2.0"
+USER_AGENT = "daily-chord/1.0"
 
 
 def http_get(url: str, timeout: int = 20) -> bytes:

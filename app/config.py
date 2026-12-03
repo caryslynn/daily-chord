@@ -42,13 +42,18 @@ IMPORTANCE_SCALE = {
 DYNAMICS = {5: "ff · fortissimo", 4: "f · forte", 3: "mf · mezzo-forte", 2: "p · piano", 1: "pp · pianissimo"}
 
 # --- Relevance (0-100): how close a story is to THIS team's focus ------------
-RELEVANCE_TOPIC_POINTS = {
-    "AI Security": 45, "Vulnerability": 35, "Breach / Attack": 35, "AI & Models": 25,
-    "Policy & Legal": 15, "Corporate & Leadership": 20, "Product": 10, "Business": 5, "Other": 0,
+# Relevance deliberately ignores the topic label (importance already uses it), so the two
+# sorts answer different questions. It looks for the team's focus in the story text.
+RELEVANCE_FOCUS = {
+    "AI": (20, r"\b(AI|LLMs?|GenAI|agent\w*|agentic|models?|Copilot|ChatGPT|Claude|Gemini|Grok|Llama|MCP|chatbots?|machine learning)\b"),
+    "Security": (20, r"\b(vulnerab\w*|exploit\w*|attack\w*|malware|breach\w*|phishing|CVE-\d+|ransomware|hack\w*|zero-day|backdoor\w*|threat actors?)\b"),
+    "AI threats": (25, r"\b(prompt injection|jailbreak\w*|model (theft|poisoning)|data poisoning|deepfake\w*|AI-(powered|assisted|driven) (attack|malware|phishing)\w*|"
+                       r"(malicious|rogue|compromised) (AI )?agents?|AI (security|safety|red team\w*))\b"),
 }
+RELEVANCE_BOTH_BONUS = 10                  # mentions both AI and security
 RELEVANCE_COMPANY_POINTS = (15, 5, 25)     # first watchlist company, each extra one, cap
-RELEVANCE_SOURCE_POINTS = {"gov": 10, "research": 8, "vendor": 5}
-RELEVANCE_COVERAGE_POINTS = (5, 15)        # per extra independent source, cap
+RELEVANCE_SOURCE_POINTS = {"gov": 5, "research": 5}
+RELEVANCE_COVERAGE_POINTS = (5, 10)        # per extra independent source, cap
 RELEVANCE_SEARCH_POINTS = 10               # search term appears in the headline
 
 # --- Source profiles: used by the accuracy & bias check ----------------------

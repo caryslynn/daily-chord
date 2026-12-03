@@ -61,7 +61,7 @@
     <div class="item" data-imp="{{ s.importance }}" data-rel="{{ s.relevance }}" data-pub="{{ s.published }}"
          data-cats="|{{ s.categories | join('|') }}|" data-cos="|{{ s.companies | join('|') }}|"
          data-text="{{ s.members | map(attribute='title') | join(' ') }} {{ s.summary or '' }} {{ s.tldr or '' }}">
-      {{ c.card(s, show_rel=True) }}
+      {{ c.card(s) }}
     </div>
     {% else %}
     {{ c.card(s, number=loop.index) }}
@@ -86,7 +86,8 @@
   const params = new URLSearchParams(location.search);
   const state = {
     q: params.get("q") || "", company: params.get("company") || "", category: params.get("category") || "",
-    hot: params.get("hot") === "true", sort: params.get("sort") || "newest",
+    hot: params.get("hot") === "true",
+    sort: ({ importance: "top", relevance: "top" })[params.get("sort")] || params.get("sort") || "newest",  // old links still work
   };
   const q = document.getElementById("q");
   q.value = state.q;
@@ -94,8 +95,7 @@
   const sorters = {
     newest: (a, b) => b.dataset.pub.slice(0, 10).localeCompare(a.dataset.pub.slice(0, 10))
                    || b.dataset.imp - a.dataset.imp || b.dataset.rel - a.dataset.rel || b.dataset.pub.localeCompare(a.dataset.pub),
-    importance: (a, b) => b.dataset.imp - a.dataset.imp || b.dataset.rel - a.dataset.rel || b.dataset.pub.localeCompare(a.dataset.pub),
-    relevance: (a, b) => b.dataset.rel - a.dataset.rel || b.dataset.imp - a.dataset.imp || b.dataset.pub.localeCompare(a.dataset.pub),
+    top: (a, b) => b.dataset.imp - a.dataset.imp || b.dataset.rel - a.dataset.rel || b.dataset.pub.localeCompare(a.dataset.pub),
   };
   const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

@@ -5,8 +5,10 @@ to trust a card and why*, so they know when to click through and read critically
 """
 import re
 
-from .config import (RELEVANCE_COMPANY_POINTS, RELEVANCE_COVERAGE_POINTS, RELEVANCE_SEARCH_POINTS,
-                     RELEVANCE_SOURCE_POINTS, RELEVANCE_TOPIC_POINTS, SOURCE_PROFILES)
+from .config import (RELEVANCE_BOTH_BONUS, RELEVANCE_COMPANY_POINTS, RELEVANCE_COVERAGE_POINTS, RELEVANCE_FOCUS,
+                     RELEVANCE_SEARCH_POINTS, RELEVANCE_SOURCE_POINTS, SOURCE_PROFILES)
+
+_FOCUS_RX = {name: (pts, re.compile(rx, re.IGNORECASE)) for name, (pts, rx) in RELEVANCE_FOCUS.items()}
 
 UNKNOWN_PROFILE = ("newsroom", None, "No profile on file for this source.")
 
@@ -29,7 +31,11 @@ def independent_sources(sources: list[str]) -> list[str]:
 
 
 def relevance(story: dict, q: str = "") -> int:
-    score = RELEVANCE_TOPIC_POINTS.get(story["category"], 0)
+    text = " ".join(f"{a['title']} {a['summary'] or ''}" for a in story["members"])
+    hits = {name for name, (_, rx) in _FOCUS_RX.items() if rx.search(text)}
+    score = sum(_FOCUS_RX[name][0] for name in hits)
+    if {"AI", "Security"} <= hits:
+        score += RELEVANCE_BOTH_BONUS
     first, extra, cap = RELEVANCE_COMPANY_POINTS
     if story["companies"]:
         score += min(cap, first + extra * (len(story["companies"]) - 1))

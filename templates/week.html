@@ -32,7 +32,7 @@
     <div class="panel">
       <h3>{{ sec.title }} <small>{{ sec.count }} stor{{ 'ies' if sec.count != 1 else 'y' }}</small></h3>
       <ul class="rows">{% for s in sec.stories %}{{ c.row(s) }}{% endfor %}</ul>
-      {% if sec.count > 3 %}<a class="more-link" href="{{ url('all') }}?category={{ sec.stories[0].category | urlencode }}&sort=importance">See all {{ sec.count }} →</a>{% endif %}
+      {% if sec.count > 3 %}<a class="more-link" href="{{ url('all') }}?category={{ sec.stories[0].category | urlencode }}&sort=top">See all {{ sec.count }} →</a>{% endif %}
     </div>
     {% endfor %}
   </section>

@@ -166,30 +166,55 @@ build human firm steal way thing time look high top best good back come take sho
 """.split())
 
 
+# Single words only count as a theme if they're a recognizable topic (or an acronym like
+# NSA / CISA). Two-word phrases ("attack chain") qualify on their own.
+THEME_TOPICS = set("""
+agent agentic ransomware phishing malware spyware botnet deepfake jailbreak encryption quantum post-quantum
+cryptography zero-day supply-chain outage breach leak espionage sanction tariff antitrust regulation privacy
+chip semiconductor china iran russia ukraine israel election bitcoin crypto layoff satellite drone robotic
+robotaxi datacenter energy nuclear identity password passkey vpn firewall browser extension wiper rootkit
+""".split())
+SPIKE_SHARE = 0.6   # at least 60% of a term's mentions must fall inside the trending window
+
+
 def trending_themes(stories: list[dict], hours: int = 48, min_sources: int = 3, top: int = 8) -> list[tuple[str, int]]:
-    """Words/phrases that appear in headlines from several different sources recently."""
+    """Words/phrases spiking in headlines from several different sources recently.
+
+    "Spiking" means most of the term's mentions are recent; words that show up all the
+    time ("public", "cost", "test") never qualify, however common they are this week.
+    """
     cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
     sources_by_term: dict[str, set] = defaultdict(set)
+    recent_count: Counter = Counter()
+    total_count: Counter = Counter()
+    acronyms: set[str] = set()
     for s in stories:
         for a in s["members"]:
-            if a["published"] < cutoff:
-                continue
+            acronyms.update(w.lower() for w in re.findall(r"\b[A-Z]{2,5}\b", a["title"]))
             words = [_stem(w.strip("-")) for w in WORD_RX.findall(a["title"].lower())]
             words = [w for w in words if len(w) >= 3 and w not in STOPWORDS and not w.isdigit()]
             words_t = [w for w in words if w not in THEME_GENERIC]
             terms = set(words_t) | {f"{x} {y}" for x, y in zip(words, words[1:])
                                     if not (x in THEME_GENERIC and y in THEME_GENERIC)}
-            for t in terms - _COMPANY_WORDS:  # companies already have their own chips
+            # Companies and executives already have their own filters, so keep them out of themes.
+            terms = {t for t in terms if not set(t.split()) & _COMPANY_WORDS}
+            total_count.update(terms)
+            if a["published"] < cutoff:
+                continue
+            recent_count.update(terms)
+            for t in terms:
                 sources_by_term[t].add(a["source"])
     # Phrases get a boost: "prompt injection" says more than "prompt".
-    ranked = sorted(((t, len(s)) for t, s in sources_by_term.items() if len(s) >= min_sources),
+    spiking = {t for t in sources_by_term if recent_count[t] / total_count[t] >= SPIKE_SHARE
+               and (" " in t or t in THEME_TOPICS or t in acronyms)}
+    ranked = sorted(((t, len(s)) for t, s in sources_by_term.items() if len(s) >= min_sources and t in spiking),
                     key=lambda x: (-x[1] * (1.5 if " " in x[0] else 1), -len(x[0])))
     # Drop single words already covered by a chosen phrase ("prompt" when "prompt injection" is in).
     picked: list[tuple[str, int]] = []
     for term, count in ranked:
-        if any(term in p or p in term for p, _ in picked):
+        if any(term in p.lower() or p.lower() in term for p, _ in picked):
             continue
-        picked.append((term, count))
+        picked.append((term.upper() if term in acronyms else term, count))
         if len(picked) == top:
             break
     return picked

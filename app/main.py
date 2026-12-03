@@ -135,8 +135,7 @@ def summary_line(s: dict) -> str:
 
 SORTS = {
     "newest": ("Newest", lambda s: (s["published"][:10], s["importance"], s["relevance"], s["published"])),
-    "importance": ("Most important", lambda s: (s["importance"], s["relevance"], s["published"])),
-    "relevance": ("Most relevant", lambda s: (s["relevance"], s["importance"], s["published"])),
+    "top": ("Top stories", lambda s: (s["importance"], s["relevance"], s["published"])),
 }
 
 
@@ -204,7 +203,8 @@ RANKING_KEY = {
     "importance": config.IMPORTANCE_SCALE,
     "dynamics": {n: d.split(" · ")[0] for n, d in config.DYNAMICS.items()},
     "rules_base": BASE_SCORE,
-    "relevance_topics": config.RELEVANCE_TOPIC_POINTS,
+    "relevance_focus": {k: v[0] for k, v in config.RELEVANCE_FOCUS.items()},
+    "relevance_both": config.RELEVANCE_BOTH_BONUS,
     "relevance_company": config.RELEVANCE_COMPANY_POINTS,
     "relevance_sources": config.RELEVANCE_SOURCE_POINTS,
     "relevance_coverage": config.RELEVANCE_COVERAGE_POINTS,

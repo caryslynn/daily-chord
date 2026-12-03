@@ -85,13 +85,13 @@
 
     <h3>Relevance <small>(0–100): how close is it to our focus?</small></h3>
     <ul class="how">
-      <li><strong>Topic:</strong> {% for t, pts in key.relevance_topics.items() if pts %}{{ t }} {{ pts }}{{ ', ' if not loop.last }}{% endfor %}</li>
+      <li><strong>Our focus in the text:</strong> mentions AI +{{ key.relevance_focus['AI'] }}, mentions security threats +{{ key.relevance_focus['Security'] }}, both together +{{ key.relevance_both }} more, AI-specific threats (prompt injection, malicious agents, deepfakes…) +{{ key.relevance_focus['AI threats'] }}</li>
       <li><strong>Watchlist companies:</strong> +{{ key.relevance_company[0] }} for the first, +{{ key.relevance_company[1] }} for each extra (max {{ key.relevance_company[2] }})</li>
-      <li><strong>Source type:</strong> {% for t, pts in key.relevance_sources.items() %}{{ {'gov': 'government', 'research': 'threat research', 'vendor': 'company blog'}[t] }} +{{ pts }}{{ ', ' if not loop.last }}{% endfor %}</li>
+      <li><strong>Source type:</strong> {% for t, pts in key.relevance_sources.items() %}{{ {'gov': 'government', 'research': 'threat research'}[t] }} +{{ pts }}{{ ', ' if not loop.last }}{% endfor %}</li>
       <li><strong>Coverage:</strong> +{{ key.relevance_coverage[0] }} per extra independent outlet (max {{ key.relevance_coverage[1] }})</li>
       <li><strong>Search:</strong> +{{ key.relevance_search }} when your search term is in the headline</li>
     </ul>
-    <p class="how"><em>Importance</em> is "how big a deal is this?" and <em>relevance</em> is "how much is this our kind of story?" A huge gadget launch can be important but not very relevant; a small AI-security finding can be very relevant.</p>
+    <p class="how"><strong>"Top stories"</strong> sorts by importance first, then uses relevance to break ties, so among equally urgent stories the ones closest to our focus come first.</p>
 
     <h3>The trust line on each card</h3>
     <ul class="how badges">

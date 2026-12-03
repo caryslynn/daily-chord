@@ -27,7 +27,9 @@ def build(fetch: bool = True) -> None:
     main.templates.env.globals["static"] = True  # links become week.html etc., hide the refresh button
     try:
         pages = {
-            "index.html": main.today(_request("/")),
+            "index.html": main.start(_request("/")),
+            "today.html": main.today(_request("/today")),
+            "demand.html": main.demand_page(_request("/demand")),
             "week.html": main.week(_request("/week")),
             "impact.html": main.impact(_request("/impact")),
             "all.html": main.feed(_request("/all")),

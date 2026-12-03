@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% import "_card.html" as c with context %}
+{% block title %}AI demand{% endblock %}
+
+{% set trend_label = {"up": ("▲ Rising", "up"), "down": ("▼ Cooling", "down"), "steady": ("● Steady", "steady"),
+                      "new": ("✦ New this week", "up"), "quiet": ("Quiet", "steady")} %}
+
+{% block content %}
+<main class="page">
+  <section class="hero">
+    <div class="eyebrow">🎛️ AI demand · last 7 days</div>
+    <h2>What big AI companies may be shopping for</h2>
+    <p class="lede">The security problems in this week's news, and the kinds of cyber products they point to for
+      {{ leaders[:-1] | join(', ') }} and {{ leaders[-1] }}. Hottest first.</p>
+    <p class="caveat">Read from public news, not purchase data or insider information. Use it to start conversations, not as a forecast.</p>
+  </section>
+
+  <section class="demand">
+    {% for a in areas %}
+    <div class="dcard{% if a.heat >= 4 %} hot{% elif not a.count %} quiet{% endif %}">
+      <div class="dhead">
+        <span class="dicon">{{ a.icon }}</span>
+        <h3>{{ a.name }}</h3>
+        <span class="meter" title="Demand signal {{ a.heat }}/5, relative to the hottest area this week">{% for i in range(5) %}<i class="{{ 'on' if i < a.heat }}"></i>{% endfor %}</span>
+      </div>
+      <div class="dstats">
+        {% if a.trend and a.trend in trend_label %}<span class="dtrend {{ trend_label[a.trend][1] }}">{{ trend_label[a.trend][0] }}</span>{% endif %}
+        <span>{{ a.count }} stor{{ 'ies' if a.count != 1 else 'y' }}{% if a.must_know %} · <b>{{ a.must_know }} must-know</b>{% endif %}</span>
+        {% if a.leaders %}<span class="dwho">In the news with: {{ a.leaders[:4] | join(', ') }}</span>{% endif %}
+      </div>
+      <p class="dwhy">{{ a.why }}</p>
+      <div class="dprod"><span class="label">Products</span>{% for p in a.products.split(', ') %}<span class="pchip">{{ p }}</span>{% endfor %}</div>
+      {% if a.stories %}
+      <details class="dev"{% if a.heat >= 4 %} open{% endif %}>
+        <summary>The evidence ({{ a.stories|length }} top stor{{ 'ies' if a.stories|length != 1 else 'y' }})</summary>
+        <ul class="rows">{% for s in a.stories %}{{ c.row(s) }}{% endfor %}</ul>
+      </details>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+
+  <section>
+    <p class="note"><b>How this is worked out:</b> each product area has a set of signal words (for example "prompt injection" or "post-quantum").
+      Every matching story from the last 7 days counts by its importance, doubled if it involves a big AI company, and 1.3× if it's about AI generally.
+      The strongest 5 stories count fully and the rest count a little, so one government directive outweighs a pile of routine malware reports.
+      {% if has_trend %}"Rising" and "Cooling" compare each area's share of this week's news with last week's.{% else %}Trends appear once we have two weeks of history.{% endif %}
+      This uses keyword rules, so treat it as a starting point and check the evidence.</p>
+  </section>
+</main>
+{% endblock %}

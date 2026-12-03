@@ -19,6 +19,7 @@ from markupsafe import Markup
 
 from . import market, store
 from .cluster import group_stories, trending_themes
+from .demand import demand
 from .impact import audiences_for, by_audience, market_watch
 from .trust import assess, relevance
 from . import config
@@ -114,8 +115,9 @@ def ago_markup(iso: str) -> Markup:
 
 
 # Page URLs differ between the live app ("/week") and the static site ("week.html").
-PAGES = {"today": ("/", "index.html"), "week": ("/week", "week.html"), "impact": ("/impact", "impact.html"),
-         "all": ("/all", "all.html"), "css": ("/static/style.css", "static/style.css")}
+PAGES = {"start": ("/", "index.html"), "today": ("/today", "today.html"), "week": ("/week", "week.html"),
+         "impact": ("/impact", "impact.html"), "demand": ("/demand", "demand.html"), "all": ("/all", "all.html"),
+         "css": ("/static/style.css", "static/style.css")}
 
 
 def url(name: str) -> str:
@@ -246,6 +248,14 @@ def pick_wire(stories: list[dict]) -> list[dict]:
 
 
 @app.get("/")
+def start(request: Request):
+    """Landing page: what this is, why every source has an angle, and how to check things yourself."""
+    stories, _ = get_stories()
+    kinds = Counter(config.SOURCE_PROFILES.get(src.name, ("newsroom",))[0] for src in SOURCES)
+    return _render(request, "start.html", "start", top=pick_brief(stories)[:3], kinds=kinds)
+
+
+@app.get("/today")
 def today(request: Request):
     stories, themes = get_stories()
     return _render(request, "feed.html", "today", stories=pick_brief(stories), themes=themes[:4],
@@ -291,6 +301,14 @@ def impact(request: Request):
     rows, private, bench = market_watch(week_stories)
     return _render(request, "impact.html", "impact",
                    market=rows, private=private, bench=bench, groups=by_audience(week_stories))
+
+
+@app.get("/demand")
+def demand_page(request: Request):
+    stories, _ = get_stories()
+    areas, has_trend = demand(stories)
+    return _render(request, "demand.html", "demand", areas=areas, has_trend=has_trend,
+                   leaders=config.AI_LEADERS)
 
 
 @app.get("/all")

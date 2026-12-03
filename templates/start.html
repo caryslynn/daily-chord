@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Start here{% endblock %}
+
+{% block content %}
+<main class="page start">
+  <section class="hero">
+    <div class="eyebrow">♪ Welcome to Daily Chord</div>
+    <h2>Tech and security news, tuned for a 2-minute read</h2>
+    <p class="lede">We pull from {{ n_sources }} news sites, company blogs, researchers and government advisories, merge duplicate coverage,
+      and rank what matters most for an AI-focused security team. Before you dive in, one thing worth knowing.</p>
+    <div class="cta-row">
+      <a class="btn on big" href="{{ url('today') }}">Play today's chord →</a>
+      <a class="btn big" href="{{ url('week') }}">The weekly mix</a>
+    </div>
+    {% if top %}
+    <div class="teaser">
+      <span class="label">Top of the chart right now</span>
+      <ol>{% for s in top %}<li><a href="{{ url('today') }}">{{ s.title }}</a></li>{% endfor %}</ol>
+    </div>
+    {% endif %}
+  </section>
+
+  <section>
+    <h3 class="sec">🎚️ Every source has an angle</h3>
+    <p class="note">No news is perfectly neutral. That doesn't make it wrong, but it shapes what gets covered and how. Here's the usual slant of each kind of source we use:</p>
+    <div class="angles">
+      <div class="angle a-vendor"><b>🏢 Company blogs <small>{{ kinds.vendor or 0 }} sources</small></b>
+        <p>Usually accurate on facts, but written to make the company look good. They highlight wins and play down problems.</p></div>
+      <div class="angle a-news"><b>📰 Newsrooms <small>{{ kinds.newsroom or 0 }} sources</small></b>
+        <p>Independent, but they compete for clicks. Headlines can be more dramatic than the story, and early reports often get corrected.</p></div>
+      <div class="angle a-research"><b>🔬 Threat researchers <small>{{ kinds.research or 0 }} sources</small></b>
+        <p>Often the best technical detail, but they also sell protection against the threats they report.</p></div>
+      <div class="angle a-gov"><b>🏛️ Government <small>{{ kinds.gov or 0 }} sources</small></b>
+        <p>As official as it gets, but agencies have their own priorities and say only what they choose to make public.</p></div>
+      <div class="angle a-agg"><b>🔗 Link-sharing communities <small>{{ kinds.aggregator or 0 }} source</small></b>
+        <p>Great early-warning signal, but the headline is whatever the poster wrote. Always open the actual article.</p></div>
+    </div>
+    <div class="own-bias">
+      <b>Daily Chord has blind spots too.</b>
+      <ul>
+        <li>Rankings, summaries and trust checks come from automated rules, not a human editor, so nuance gets lost.</li>
+        <li>Our sources lean US-based and English-language, and toward big tech and security outlets.</li>
+        <li>"Important" reflects our team's focus (AI and security), not importance to everyone.</li>
+        <li>The trust line on each card is a rule-of-thumb gut check, not a fact-check.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h3 class="sec">🔎 If it matters, check it yourself</h3>
+    <p class="note">Before you act on something, repeat it to your team, or put it in a slide, take two minutes to check it. This is based on the SIFT method that fact-checkers and educators use:</p>
+    <ol class="steps">
+      <li><b>Stop.</b> Notice how the story makes you feel. Urgent, alarming or too-good-to-be-true is your cue to slow down.</li>
+      <li><b>Investigate the source.</b> Who published it, and what do they gain? Tap any card and read "About the source."</li>
+      <li><b>Find other coverage.</b> Search the claim and see if two or more independent outlets confirm it. On our cards, look for "✓ Confirmed."</li>
+      <li><b>Trace it to the original.</b> Find the actual advisory, filing, research paper or statement. Check the date and whether the headline matches what it really says.</li>
+    </ol>
+    <div class="ask">
+      <span class="label">Quick questions to ask</span>
+      <span class="q">Who benefits if I believe this?</span><span class="q">Who else is reporting it?</span>
+      <span class="q">Is there a primary document?</span><span class="q">How old is it?</span>
+      <span class="q">Does the article back up the headline?</span><span class="q">What's missing?</span>
+    </div>
+  </section>
+
+  <section>
+    <h3 class="sec">📚 Resources for doing your own research</h3>
+    <div class="sections resources">
+      <div class="panel"><h3>Learn the method</h3><ul>
+        <li><a href="https://hapgood.us/2019/06/19/sift-the-four-moves/" target="_blank" rel="noopener noreferrer">SIFT: the four moves</a>, Mike Caulfield's quick fact-checking method</li>
+        <li><a href="https://cor.inquirygroup.org/" target="_blank" rel="noopener noreferrer">Civic Online Reasoning</a>, free lessons on lateral reading (originally from Stanford)</li>
+      </ul></div>
+      <div class="panel"><h3>Check the outlet</h3><ul>
+        <li><a href="https://www.allsides.com/media-bias/ratings" target="_blank" rel="noopener noreferrer">AllSides media bias ratings</a></li>
+        <li><a href="https://adfontesmedia.com/" target="_blank" rel="noopener noreferrer">Ad Fontes Media</a>, reliability and bias chart</li>
+        <li><a href="https://en.wikipedia.org/wiki/Wikipedia:Reliable_sources/Perennial_sources" target="_blank" rel="noopener noreferrer">Wikipedia's perennial sources list</a>, how editors rate common outlets</li>
+        <li class="fine">Rating sites have their own methods and blind spots too. Use them as one input.</li>
+      </ul></div>
+      <div class="panel"><h3>Go to the source: cyber</h3><ul>
+        <li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA Known Exploited Vulnerabilities</a>, confirmed attacks in the wild</li>
+        <li><a href="https://www.cve.org/" target="_blank" rel="noopener noreferrer">CVE.org</a> and <a href="https://nvd.nist.gov/" target="_blank" rel="noopener noreferrer">NIST NVD</a>, official records for any CVE number</li>
+        <li><a href="https://www.nsa.gov/Press-Room/Cybersecurity-Advisories-Guidance/" target="_blank" rel="noopener noreferrer">NSA cybersecurity advisories</a></li>
+        <li><a href="https://attack.mitre.org/" target="_blank" rel="noopener noreferrer">MITRE ATT&amp;CK</a> and <a href="https://atlas.mitre.org/" target="_blank" rel="noopener noreferrer">MITRE ATLAS</a> (AI attacks), how attacks actually work</li>
+        <li class="fine">Plus the vendor's own security advisory page for anything about a specific product.</li>
+      </ul></div>
+      <div class="panel"><h3>Companies, money &amp; claims</h3><ul>
+        <li><a href="https://www.sec.gov/edgar/search/" target="_blank" rel="noopener noreferrer">SEC EDGAR</a>, official filings (8-Ks disclose material cyber incidents)</li>
+        <li><a href="https://apnews.com/hub/ap-fact-check" target="_blank" rel="noopener noreferrer">AP Fact Check</a>, <a href="https://www.reuters.com/fact-check/" target="_blank" rel="noopener noreferrer">Reuters Fact Check</a>, <a href="https://www.snopes.com/" target="_blank" rel="noopener noreferrer">Snopes</a></li>
+        <li><a href="https://web.archive.org/" target="_blank" rel="noopener noreferrer">Wayback Machine</a>, see what a page said before it was edited</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section class="start-foot">
+    <a class="btn on big" href="{{ url('today') }}">Got it, play today's chord →</a>
+    <label class="skip"><input type="checkbox" id="skip-start"> Skip this page next time and go straight to Today</label>
+  </section>
+</main>
+<script>
+(() => {
+  const box = document.getElementById("skip-start");
+  box.checked = localStorage.getItem("dc-skip-start") === "1";
+  box.addEventListener("change", () => localStorage.setItem("dc-skip-start", box.checked ? "1" : "0"));
+})();
+</script>
+{% endblock %}

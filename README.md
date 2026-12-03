@@ -34,10 +34,14 @@ First-time setup (already done on this machine):
 
 ## Tabs
 
-- **Today**: the 10 stories worth knowing, for a daily check-in
+- **Start here** (landing page): why every source has an angle, how to check things yourself, research resources
+- **Today**: the 10 stories worth knowing, plus the "Now playing" live feed
 - **This week**: stats, big themes, top 5, and top 3 per topic; built for the weekly presentation
 - **Real-world impact**: stock moves next to each company's news, plus stories grouped by who they affect
-- **All stories**: everything, with filters and sorting by newest / importance / relevance
+- **AI demand**: which cyber product areas this week's news suggests big AI companies need (`app/demand.py`, areas in `config.DEMAND_AREAS`)
+- **All stories**: everything, with search, filters, and Newest / Top stories sorting
+
+The ↻ Refresh button re-fetches everything (live app) or loads the newest edition (website); pages also auto-refresh every 20 minutes.
 
 ## Turning on Claude summaries
 

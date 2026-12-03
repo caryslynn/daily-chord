@@ -156,3 +156,60 @@ WATCHLIST = {
     "Okta": ["Okta", "Todd McKinnon"],
     "Cloudflare": ["Cloudflare", "Matthew Prince"],
 }
+
+# --- AI demand tab --------------------------------------------------------------
+# The big AI companies whose security needs we read from the news.
+AI_LEADERS = ["OpenAI", "Anthropic", "Google", "Microsoft", "Meta", "NVIDIA", "xAI", "Amazon"]
+
+# Cyber product areas, the news signals that suggest demand for them, and why AI companies care.
+# name: (icon, signal regex, why big AI companies would want it, example product types)
+DEMAND_AREAS = {
+    "AI model & agent security": ("🛡️",
+        r"\b(prompt injection|jailbreak\w*|guardrail\w*|agent\w* (secur|hijack|abuse|attack)\w*|MCP|model context protocol|"
+        r"AI agents?\W+(\w+\W+){0,5}(attack|exploit|abus|steal|malicious)\w*|red[- ]team\w*)\b",
+        "Their products are AI agents that read untrusted content and take actions, so every new jailbreak or agent hijack is a direct product risk.",
+        "Prompt-injection firewalls, agent guardrails, MCP/tool-call security, AI red-teaming"),
+    "Post-quantum & crypto agility": ("🔐",
+        r"\b(post-quantum|quantum-(safe|resistant)|PQC|ML-KEM|ML-DSA|cryptograph\w*|encryption)\b",
+        "Government deadlines and AI-driven cryptography research mean their clouds, APIs and chips need new encryption, fast.",
+        "Crypto inventory and discovery, PQC migration tooling, key management, HSMs"),
+    "Software & model supply chain": ("📦",
+        r"\b(supply[- ]chain|malicious (package|extension|npm|PyPI|server)\w*|npm|PyPI|RubyGems|Hugging ?Face|"
+        r"typosquat\w*|SBOM|dependenc\w*|open[- ]source (package|librar)\w*|GitHub (repo|action)\w*)\b",
+        "They ship code, models and plugins built on huge open-source stacks; a poisoned package or model reaches millions of users.",
+        "Package and model scanning, SBOM/AI-BOM, code signing, repo security"),
+    "Identity for people & AI agents": ("🪪",
+        r"\b(identit\w*|credential\w*|passkey\w*|MFA|multi-factor|OAuth|tokens?|session hijack\w*|device[- ]code|"
+        r"non-human identit\w*|service accounts?|account takeover|phishing)\b",
+        "AI agents act on users' behalf with real credentials; attackers go after tokens and logins rather than breaking in.",
+        "Non-human identity management, phishing-resistant MFA, token protection, ITDR"),
+    "Data security & leak prevention": ("💧",
+        r"\b(data (theft|leak|exfiltrat|exposure|breach)\w*|exfiltrat\w*|leak\w*|DLP|sensitive data|"
+        r"training data|privacy|personal data|confidential)\b",
+        "Models and agents touch customer data and their own training data, both prime targets and regulatory landmines.",
+        "AI-aware DLP, data security posture (DSPM), privacy and data-access controls"),
+    "Cloud & AI infrastructure security": ("🏭",
+        r"\b(data cent(er|re)s?|GPUs?|GPU clusters?|Kubernetes|containers?|cloud (secur|misconfig|infra|keys?|credential)\w*|"
+        r"model weights|supercomput\w*|AWS keys|access keys)\b",
+        "Their crown jewels are GPU clusters and model weights in the cloud, worth billions and targeted by nation-states.",
+        "Cloud security (CNAPP), workload protection, model-weight protection, secure enclaves"),
+    "Vulnerability & exposure management": ("🩹",
+        r"\b(CVE-\d{4}-\d+|zero-day|0-day|vulnerabilit\w*|patch\w*|exploited|KEV|bug bount\w*|AI (found|finds|discover)\w*)\b",
+        "AI is finding and weaponizing bugs faster, so patching speed and knowing what's exposed matter more than ever.",
+        "Exposure management, AI-assisted patching, attack-surface monitoring"),
+    "Detection, response & threat intel": ("📡",
+        r"\b(ransomware|APT|nation[- ]state|espionage|threat (actor|intel)\w*|malware|RAT|botnet|SOC|"
+        r"incident response|campaign|hackers?)\b",
+        "Nation-state groups target AI labs for models and research, and attackers now use AI to run their operations.",
+        "AI-powered SOC tools, threat intelligence, EDR/XDR, incident response"),
+    "Deepfake & fraud defense": ("🎭",
+        r"\b(deepfake\w*|voice clon\w*|synthetic (media|identit)\w*|impersonat\w*|scam\w*|fraud\w*|watermark\w*|"
+        r"content provenance|C2PA)\b",
+        "Their own models get misused for scams and impersonation, and they face pressure to prove what's AI-generated.",
+        "Deepfake detection, watermarking and provenance, fraud prevention"),
+    "AI governance & compliance": ("⚖️",
+        r"\b(regulat\w*|compliance|AI Act|executive order|governance|oversight|liabilit\w*|"
+        r"AI (safety|policy|law|bill|rules?)|directive\w*|mandat\w*)\b",
+        "New AI laws and government directives require proof of safety, security testing and reporting.",
+        "AI governance platforms, model risk management, compliance automation"),
+}

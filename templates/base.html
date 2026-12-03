@@ -7,6 +7,13 @@
 <title>Daily Chord · {% block title %}Tech & security, in harmony{% endblock %}</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cline x1='20' y1='22' x2='20' y2='4' stroke='%233b82f6' stroke-width='2.4'/%3E%3Cellipse cx='15' cy='22' rx='5.5' ry='4' transform='rotate(-20 15 22)' fill='%23f25cb4'/%3E%3Cellipse cx='15' cy='16' rx='5.5' ry='4' transform='rotate(-20 15 16)' fill='%238b5cf6'/%3E%3Cellipse cx='15' cy='10' rx='5.5' ry='4' transform='rotate(-20 15 10)' fill='%233b82f6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="{{ url('css') }}">
+{% if mode == 'start' %}<script>
+// Returning visitors who chose "skip" go straight to Today, unless they clicked "Start here" from inside the site.
+try {
+  if (localStorage.getItem("dc-skip-start") === "1" && !document.referrer.startsWith(location.origin))
+    location.replace("{{ url('today') }}");
+} catch (e) {}
+</script>{% endif %}
 </head>
 <body data-static="{{ '1' if static else '' }}" data-built="{{ state.last_refresh.isoformat() if state.last_refresh else '' }}">
 {% set base = {"company": f.company, "category": f.category, "q": f.q, "hot": f.hot, "sort": f.sort} %}
@@ -39,9 +46,11 @@
           <ellipse cx="13.6" cy="9" rx="4.4" ry="3.1" transform="rotate(-20 13.6 9)" fill="#3b82f6"/>
         </svg><span>Daily Chord</span></a></h1>
       <nav class="tabs">
+        <a class="tab {{ 'on' if mode == 'start' }}" href="{{ url('start') }}">Start here</a>
         <a class="tab {{ 'on' if mode == 'today' }}" href="{{ url('today') }}">Today</a>
         <a class="tab {{ 'on' if mode == 'week' }}" href="{{ url('week') }}">This week</a>
         <a class="tab {{ 'on' if mode == 'impact' }}" href="{{ url('impact') }}">Real-world impact</a>
+        <a class="tab {{ 'on' if mode == 'demand' }}" href="{{ url('demand') }}">AI demand</a>
         <a class="tab {{ 'on' if mode == 'all' }}" href="{{ url('all') }}">All stories</a>
       </nav>
       <span class="spacer"></span>
@@ -80,6 +89,8 @@
       <dt>Today</dt><dd>The 10 stories worth knowing right now, in a 2-minute read. Picked for importance, freshness and variety (no more than 3 per topic). Next to it, <b>Now playing</b> is the live feed: every new story from all sources, newest first.</dd>
       <dt>This week</dt><dd>The weekly mix: the top 5 stories, quick stats, and the best 3 in each topic. Built for a weekly recap or presentation.</dd>
       <dt>Real-world impact</dt><dd>How the news shows up in the stock market, and who each story actually affects.</dd>
+      <dt>Start here</dt><dd>The front door: why every news source has an angle, and how to check something yourself when it matters.</dd>
+      <dt>AI demand</dt><dd>What security products the big AI companies may be shopping for, read from this week's news. A conversation starter, not a forecast.</dd>
       <dt>All stories</dt><dd>Everything from the last 2 weeks. Search, filter by company or topic, flip on 🔥 Must-know only, and sort by Newest or Top stories. Filtered views keep their link, so you can share them.</dd>
     </dl>
 

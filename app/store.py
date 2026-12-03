@@ -135,3 +135,15 @@ def prune() -> int:
     with connect() as conn:
         return conn.execute("DELETE FROM articles WHERE (kind != ? AND published < ?) OR (kind = ? AND published < ?)",
                             (LAB, _cutoff(), LAB, _cutoff(LAB))).rowcount
+
+
+def missing_summaries(limit: int = 25) -> list[sqlite3.Row]:
+    """Research-lab posts whose feed gave no summary (we fetch it from the article page)."""
+    with connect() as conn:
+        return conn.execute("SELECT * FROM articles WHERE kind = ? AND (summary IS NULL OR summary = '') "
+                            "ORDER BY published DESC LIMIT ?", (LAB, limit)).fetchall()
+
+
+def set_summary(article_id: int, summary: str) -> None:
+    with connect() as conn:
+        conn.execute("UPDATE articles SET summary = ?, enriched_by = NULL WHERE id = ?", (summary, article_id))

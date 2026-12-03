@@ -59,7 +59,7 @@ RELEVANCE_COVERAGE_POINTS = (5, 10)        # per extra independent source, cap
 RELEVANCE_SEARCH_POINTS = 10               # search term appears in the headline
 
 # --- Source profiles: used by the accuracy & bias check ----------------------
-# type: gov | newsroom | research | vendor | aggregator
+# type: gov | newsroom | mainstream | research | vendor | aggregator
 # company: set when the source belongs to a watchlist company (self-interest check)
 # note: one human sentence on who they are and what to keep in mind
 SOURCE_PROFILES = {
@@ -81,6 +81,19 @@ SOURCE_PROFILES = {
     "Cisco Talos": ("research", "Cisco", "Cisco's threat researchers. Usually solid work, though they also sell protection against what they find."),
     "CISA Advisories": ("gov", None, "The US government's cyber defense agency. As official as it gets."),
     "CNBC Tech": ("newsroom", None, "Business TV's tech desk. Good on money and markets, less on technical detail."),
+    # Mainstream outlets. Political lean is how media-bias raters commonly describe them; check
+    # allsides.com or adfontesmedia.com for current ratings.
+    "CNN": ("mainstream", None, "Big national newsroom, fast on breaking news. Commonly rated as leaning left."),
+    "New York Times": ("mainstream", None, "Deep reporting and strong tech coverage, often paywalled. Commonly rated as leaning left."),
+    "Fox News": ("mainstream", None, "Big national newsroom with a large audience. Commonly rated as leaning right."),
+    "ABC News": ("mainstream", None, "Broadcast network newsroom, good at explaining things for a general audience. Commonly rated as leaning slightly left."),
+    "CBS News": ("mainstream", None, "Broadcast network newsroom, good at explaining things for a general audience. Commonly rated as leaning slightly left."),
+    "NBC News": ("mainstream", None, "Broadcast network newsroom with solid tech and investigative desks. Commonly rated as leaning slightly left."),
+    "Washington Post": ("mainstream", None, "Strong on tech policy and Washington, often paywalled. Commonly rated as leaning left."),
+    "BBC News": ("mainstream", None, "UK public broadcaster with a global view. Commonly rated as close to center."),
+    "The Guardian": ("mainstream", None, "UK newsroom with strong tech-accountability reporting. Commonly rated as leaning left."),
+    "NPR": ("mainstream", None, "US public radio, calm explainer style. Commonly rated as leaning slightly left."),
+    "Bloomberg": ("mainstream", None, "Business and markets newsroom, great on money, often paywalled. Commonly rated as close to center."),
     "SecurityWeek": ("newsroom", None, "A security trade newsroom with steady, no-drama coverage."),
     "Breaking Defense": ("newsroom", None, "Defense and national-security reporters. Strong on Pentagon and NSA policy, lighter on tech detail."),
     "CyberScoop": ("newsroom", None, "Cyber policy reporters who cover Washington, agencies and the people behind the rules."),

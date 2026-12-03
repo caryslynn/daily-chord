@@ -27,7 +27,7 @@ from . import config
 from .config import AI_MAX_PER_REFRESH, BASE_DIR, CATEGORIES, REFRESH_MINUTES
 from .enrich import BASE_SCORE
 from .enrich import ClaudeEnricher, rules_enrich
-from .sources import SOURCES
+from .sources import SOURCES, page_description
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("technews")
@@ -61,6 +61,12 @@ def refresh(everything: bool = False):
                     log.warning("%s failed: %s", name, err)
                 else:
                     added += store.add_articles(articles)
+
+        # Some lab feeds (e.g. CrowdStrike) have no summaries; read the article page's own description.
+        missing = store.missing_summaries()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for a, desc in zip(missing, pool.map(lambda a: page_description(a["link"]), missing)):
+                store.set_summary(a["id"], desc or " ")  # " " = tried, nothing found; don't retry
 
         for a in store.unenriched():  # instant, free cards for everything new
             store.save_enrichment(a["id"], rules_enrich(a))
@@ -333,7 +339,7 @@ def impact(request: Request):
 @app.get("/demand")
 def demand_page(request: Request):
     stories, _ = get_stories()
-    areas, has_trend = demand(stories)
+    areas, has_trend = demand(stories, find_breaking(stories))
     return _render(request, "demand.html", "demand", areas=areas, has_trend=has_trend,
                    leaders=config.AI_LEADERS)
 
@@ -345,8 +351,9 @@ def research_page(request: Request):
     # Unit 42 and Talos also appear in the news tabs, but they're research labs too.
     posts += [dict(r) for r in store.query(limit=5000)
               if config.SOURCE_PROFILES.get(r["source"], ("",))[0] == "research"]
-    for p in posts:
-        p["summary_line"] = summary_line(p)
+    for p in posts:  # research posts always show their one-sentence summary when there is one
+        tl = (p.get("tldr") or "").strip()
+        p["summary_line"] = tl if tl and tl != p["title"].strip() else ""
     return _render(request, "research.html", "research", r=analyze(posts, stories, config.RESEARCH_MAX_AGE_DAYS))
 
 

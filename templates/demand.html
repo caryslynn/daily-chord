@@ -5,6 +5,11 @@
 {% set trend_label = {"up": ("▲ Rising", "up"), "down": ("▼ Cooling", "down"), "steady": ("● Steady", "steady"),
                       "new": ("✦ New this week", "up"), "quiet": ("Quiet", "steady")} %}
 
+{% set pace_label = {
+  "breaking": ("🚨 Breaking", "Spiking in the last 48 hours: a breaking story, or coverage at least doubled versus the past 2 weeks."),
+  "emerging": ("🌱 Emerging", "New or growing this week compared with last week."),
+  "longstanding": ("🏛️ Longstanding", "A steady, ongoing need: covered consistently in both weeks, no recent spike.")} %}
+
 {% block content %}
 <main class="page">
   <section class="hero">
@@ -12,6 +17,9 @@
     <h2>What big AI companies may be shopping for</h2>
     <p class="lede">The security problems in this week's news, and the kinds of cyber products they point to for
       {{ leaders[:-1] | join(', ') }} and {{ leaders[-1] }}. Hottest first.</p>
+    <div class="pace-key">
+      {% for k, (lbl, desc) in pace_label.items() %}<span><b class="pace {{ k }}">{{ lbl }}</b> {{ desc }}</span>{% endfor %}
+    </div>
     <p class="caveat">Read from public news, not purchase data or insider information. Use it to start conversations, not as a forecast.</p>
   </section>
 
@@ -21,6 +29,7 @@
       <div class="dhead">
         <span class="dicon">{{ a.icon }}</span>
         <h3>{{ a.name }}</h3>
+        {% if a.pace %}<span class="pace {{ a.pace }}" title="{{ pace_label[a.pace][1] }}">{{ pace_label[a.pace][0] }}</span>{% endif %}
         <span class="meter" title="Demand signal {{ a.heat }}/5, relative to the hottest area this week">{% for i in range(5) %}<i class="{{ 'on' if i < a.heat }}"></i>{% endfor %}</span>
       </div>
       <div class="dstats">
@@ -29,6 +38,7 @@
         {% if a.leaders %}<span class="dwho">In the news with: {{ a.leaders[:4] | join(', ') }}</span>{% endif %}
       </div>
       <p class="dwhy">{{ a.why }}</p>
+      {% if a.pace == 'breaking' and a.fresh %}<p class="dfresh"><b>What's driving it:</b> <a href="{{ a.fresh[0].link }}" target="_blank" rel="noopener noreferrer">{{ a.fresh[0].title }}</a></p>{% endif %}
       <div class="dprod"><span class="label">Products</span>{% for p in a.products.split(', ') %}<span class="pchip">{{ p }}</span>{% endfor %}</div>
       {% if a.stories %}
       <details class="dev"{% if a.heat >= 4 %} open{% endif %}>

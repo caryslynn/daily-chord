@@ -24,6 +24,14 @@ RESEARCH_TYPES = [
 ]
 
 
+# Each lab gets its own color (always shown next to its name, so color is a helper, not the only cue).
+LAB_ORDER = [name for name, (kind, _, _) in SOURCE_PROFILES.items() if kind == "research"]
+
+
+def lab_color(name: str) -> int:
+    return LAB_ORDER.index(name) % 16 if name in LAB_ORDER else 15
+
+
 def _areas_for(text: str) -> list[str]:
     return [name for name, (_, rx, _, _) in DEMAND_AREAS.items() if re.search(rx, text, re.IGNORECASE)]
 
@@ -78,5 +86,9 @@ def analyze(posts: list[dict], news_stories: list[dict], days: int = 30) -> dict
     types: dict[str, int] = {}
     for p in posts:
         types[p["rtype"]] = types.get(p["rtype"], 0) + 1
-    return {"posts": posts, "areas": areas, "types": sorted(types.items(), key=lambda kv: -kv[1]),
+    lab_counts: dict[str, int] = {}
+    for p in posts:
+        lab_counts[p["source"]] = lab_counts.get(p["source"], 0) + 1
+    return {"posts": posts, "areas": areas, "colors": {l: lab_color(l) for l in LAB_ORDER},
+            "lab_counts": sorted(lab_counts.items(), key=lambda kv: -kv[1]), "types": sorted(types.items(), key=lambda kv: -kv[1]),
             "labs": sorted({p["source"] for p in posts}), "days": days}

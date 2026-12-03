@@ -1,5 +1,9 @@
 # Builds Daily Chord as a static website and publishes it with GitHub Pages.
-# Runs hourly, on every push to main, and on demand (Actions tab > "Run workflow").
+#
+# A new edition every ~20 minutes: GitHub's own scheduler is best-effort (it can be late by an
+# hour or skip runs), so each run starts the NEXT one itself 20 minutes after it began (the
+# "next-edition" job). The cron schedule stays as a backup that restarts the loop if it ever stops.
+# Also runs on every push to main, and on demand (Actions tab > "Run workflow").
 #
 # To turn on Claude summaries later: Settings > Secrets and variables > Actions >
 #   New repository secret named ANTHROPIC_API_KEY. No code change needed.
@@ -17,13 +21,12 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages-build
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -62,9 +65,39 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # Keeps the 20-minute loop going: wait until 20 minutes after this run started, then start the
+  # next run, unless a newer run already exists (e.g. from a push), which carries the loop instead.
+  next-edition:
+    needs: [build, deploy]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Wait for the next edition time
+        run: |
+          started=$(gh run view ${{ github.run_id }} --json createdAt -q .createdAt)
+          elapsed=$(( $(date +%s) - $(date -d "$started" +%s) ))
+          wait=$(( 1200 - elapsed )); [ $wait -gt 0 ] || wait=0
+          echo "Run started $started, waiting ${wait}s"; sleep $wait
+      - name: Start the next run (unless a newer one exists)
+        run: |
+          newer=$(gh run list --workflow pages.yml --limit 20 --json databaseId,status \
+            -q '[.[] | select(.databaseId > ${{ github.run_id }} and .status != "completed")] | length')
+          if [ "$newer" -gt 0 ]; then echo "A newer run is already going; it will continue the loop."; exit 0; fi
+          gh workflow run pages.yml --ref main
+          echo "Next edition started."

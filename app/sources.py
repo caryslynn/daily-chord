@@ -102,6 +102,23 @@ class CisaKevSource(Source):
         return out
 
 
+_META_DESC = re.compile(r'<meta[^>]+(?:property|name)=["\'](?:og:description|description|twitter:description)["\'][^>]*>', re.I)
+_CONTENT = re.compile(r'content=["\']([^"\']{40,})["\']', re.I)
+
+
+def page_description(url: str) -> str:
+    """The article's own one-paragraph description (from its page's meta tags), or ""."""
+    try:
+        page = http_get(url)
+        text = page.decode("utf-8", "replace") if isinstance(page, bytes) else page
+    except Exception:
+        return ""
+    for tag in _META_DESC.findall(text[:200_000]):
+        if m := _CONTENT.search(tag):
+            return clean(m.group(1), 600)
+    return ""
+
+
 class LabSource(RSSSource):
     """A research lab's blog. Skips the marketing posts mixed into most vendor feeds."""
     MARKETING = re.compile(r"\b(named a leader|magic quadrant|forrester wave|frost radar|award\w*|recogni[sz]ed|webinar|"
@@ -129,6 +146,18 @@ SOURCES: list[Source] = [
     RSSSource("Dark Reading", "news", "https://www.darkreading.com/rss.xml"),
     RSSSource("The Register Security", "news", "https://www.theregister.com/security/headlines.atom"),
     RSSSource("SecurityWeek", "news", "https://www.securityweek.com/feed/"),
+    # Mainstream news (technology sections), for the stories that break beyond the tech press
+    RSSSource("CNN", "news", "http://rss.cnn.com/rss/cnn_tech.rss"),
+    RSSSource("New York Times", "news", "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml"),
+    RSSSource("Fox News", "news", "https://moxie.foxnews.com/google-publisher/tech.xml"),
+    RSSSource("ABC News", "news", "https://abcnews.go.com/abcnews/technologyheadlines"),
+    RSSSource("CBS News", "news", "https://www.cbsnews.com/latest/rss/technology"),
+    RSSSource("NBC News", "news", "https://feeds.nbcnews.com/nbcnews/public/tech"),
+    RSSSource("Washington Post", "news", "https://feeds.washingtonpost.com/rss/business/technology"),
+    RSSSource("BBC News", "news", "https://feeds.bbci.co.uk/news/technology/rss.xml"),
+    RSSSource("The Guardian", "news", "https://www.theguardian.com/technology/rss"),
+    RSSSource("NPR", "news", "https://feeds.npr.org/1019/rss.xml"),
+    RSSSource("Bloomberg", "news", "https://feeds.bloomberg.com/technology/news.rss"),
     # Government, defense and cyber-policy desks (NSA/CISA directives, national-security angles)
     RSSSource("Breaking Defense", "news", "https://breakingdefense.com/feed/"),
     RSSSource("CyberScoop", "news", "https://cyberscoop.com/feed/"),

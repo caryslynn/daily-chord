@@ -6,18 +6,11 @@
   <section class="hero">
     <div class="eyebrow">♪ Welcome to Daily Chord</div>
     <h2>Tech and security news, tuned for a 2-minute read</h2>
-    <p class="lede">We pull from {{ n_sources }} news sites, company blogs, researchers and government advisories, merge duplicate coverage,
-      and rank what matters most for an AI-focused security team. Before you dive in, one thing worth knowing.</p>
-    <div class="cta-row">
-      <a class="btn on big" href="{{ url('today') }}">Play today's chord →</a>
-      <a class="btn big" href="{{ url('week') }}">The weekly mix</a>
-    </div>
-    {% if top %}
-    <div class="teaser">
-      <span class="label">Top of the chart right now</span>
-      <ol>{% for s in top %}<li><a href="{{ url('today') }}">{{ s.title }}</a></li>{% endfor %}</ol>
-    </div>
-    {% endif %}
+    <p class="lede">We pull from {{ n_sources }} sources (news sites, company blogs, research labs and government advisories),
+      merge duplicate coverage, and rank what matters most for an AI-focused security team.</p>
+    <p class="lede first-know"><b>Before you dive in:</b> every source has its own angle, and so does this site.
+      Take a minute below to see how to read them, and how to check anything that really matters.</p>
+    <a class="skip-link" href="#ready">Already know this? Skip to today's news ↓</a>
   </section>
 
   <section>
@@ -25,8 +18,9 @@
     <p class="note">No news is perfectly neutral. That doesn't make it wrong, but it shapes what gets covered and how. Here's the usual slant of each kind of source we use:</p>
     {% set angle_info = [
       ("vendor", "🏢 Company blogs", "a-vendor", "Usually accurate on facts, but written to make the company look good. They highlight wins and play down problems."),
-      ("newsroom", "📰 Newsrooms", "a-news", "Independent, but they compete for clicks. Headlines can be more dramatic than the story, and early reports often get corrected."),
-      ("research", "🔬 Threat researchers", "a-research", "Often the best technical detail, but they also sell protection against the threats they report."),
+      ("mainstream", "📺 Mainstream news", "a-main", "Big national outlets that reach everyone. Many lean left or right politically, which shapes which stories they pick and how they frame them. Each one's usual lean is listed inside."),
+      ("newsroom", "📰 Tech & security press", "a-news", "Independent, but they compete for clicks. Headlines can be more dramatic than the story, and early reports often get corrected."),
+      ("research", "🔬 Research labs", "a-research", "Often the best technical detail, but they also sell protection against the threats they report."),
       ("gov", "🏛️ Government", "a-gov", "As official as it gets, but agencies have their own priorities and say only what they choose to make public."),
       ("aggregator", "🔗 Link-sharing communities", "a-agg", "Great early-warning signal, but the headline is whatever the poster wrote. Always open the actual article.")] %}
     <p class="note tap-hint">Tap a card to see exactly which sources are in it.</p>
@@ -69,6 +63,21 @@
     </div>
   </section>
 
+  <section class="ready" id="ready">
+    <h3 class="sec">🎧 Ready? Here's what's playing</h3>
+    {% if top %}
+    <div class="teaser">
+      <span class="label">Top of the chart right now</span>
+      <ol>{% for s in top %}<li><a href="{{ url('today') }}">{{ s.title }}</a></li>{% endfor %}</ol>
+    </div>
+    {% endif %}
+    <div class="cta-row">
+      <a class="btn on big" href="{{ url('today') }}">Play today's chord →</a>
+      <a class="btn big" href="{{ url('week') }}">The weekly mix</a>
+    </div>
+    <label class="skip"><input type="checkbox" id="skip-start"> Skip this page next time and go straight to Today</label>
+  </section>
+
   <section>
     <h3 class="sec">📚 Resources for doing your own research</h3>
     <div class="sections resources">
@@ -98,8 +107,7 @@
   </section>
 
   <section class="start-foot">
-    <a class="btn on big" href="{{ url('today') }}">Got it, play today's chord →</a>
-    <label class="skip"><input type="checkbox" id="skip-start"> Skip this page next time and go straight to Today</label>
+    <a class="btn on big" href="{{ url('today') }}">Play today's chord →</a>
   </section>
 </main>
 <script>

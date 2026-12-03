@@ -238,7 +238,9 @@ tickAgo(); setInterval(tickAgo, 60000);
         // The website is rebuilt on a schedule; only reload if a newer edition exists.
         const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
         if (v.built && v.built !== built) { flash("New edition found, loading…"); return reloadFresh(); }
-        flash("You're up to date. This edition was built " + ago(built) + ".");
+        const nextIn = new Date(built).getTime() + 20 * 60000 - Date.now();
+        flash("You're up to date (built " + ago(built) + "). " +
+              (nextIn > 60000 ? "Next edition in about " + fmt(nextIn) + "." : "Next edition is being built now, check again in a few minutes."), 12000);
       } else {
         flash(auto ? "Checking for news…" : "Fetching all sources, stock prices and themes…", 600000);
         const before = (await (await fetch("/api/status")).json()).last_refresh;

@@ -48,6 +48,8 @@ _RULES = [  # (category, regex) - first match wins, so the most specific/importa
     ("Product", r"\b(launch\w*|releas\w*|announc\w*|introduc\w*|update)\b"),
 ]
 HEADLINE_ONLY = {"Outage"}
+# Formats that discuss news rather than report it; they shouldn't outrank actual reporting.
+_NOT_REPORTING = r"(\bpodcast\b|\bopinion\b|\bnewsletter\b|\bquiz\b|\bcrossword\b|\bwatch:|\bvideo:|\blive updates?\b|\bletters?:|\bweekly recap\b|\bthis week in\b)"
 BASE_SCORE = {"Outage": 4, "Vulnerability": 3, "Breach / Attack": 3, "AI Security": 4, "AI & Models": 2,
                "Policy & Legal": 2, "Corporate & Leadership": 3, "Business": 2, "Product": 2, "Other": 1}
 
@@ -78,6 +80,8 @@ def rules_enrich(a) -> dict:
         score += 1
     if a["kind"] != "advisory" and re.search(_GOV_DIRECTIVE, text, re.IGNORECASE):
         score = max(score, 4)  # a government agency telling everyone to act is must-know
+    if re.search(_NOT_REPORTING, a["title"], re.IGNORECASE):
+        score -= 2
     if a["source"] == "CISA KEV":
         score = 5  # actively exploited
     summary = a["summary"] or ""

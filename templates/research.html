@@ -6,6 +6,8 @@
   "both": ("🎶 In step with the news", "both", "Research and news are paying similar attention."),
   "news": ("📰 Mostly in the news", "news", "Lots of headlines, not much lab research yet. Could be hype, or research that hasn't caught up.")} %}
 
+{% macro lab(name, small=False) %}<span class="lab lab{{ r.colors.get(name, 15) }}{{ ' sm' if small }}">{{ name }}</span>{% endmacro %}
+
 {% block content %}
 <main class="page">
   <section class="hero">
@@ -24,8 +26,12 @@
   <section>
     <h3 class="sec">🗺️ From research to products</h3>
     <p class="note">Each research post is matched to the same product areas as the AI demand tab. The bars compare how much of the labs' attention
-      goes to each area with how much of the news coverage does (last 2 weeks).
-      <span class="legend"><i class="lg-r"></i> Research <i class="lg-n"></i> News</span></p>
+      goes to each area with how much of the news coverage does (last 2 weeks).</p>
+    <div class="how-read">
+      <b>How to read the percentages:</b> <span class="share-ex r">31% of lab research</span> means 31 out of every 100 research topics the labs wrote about
+      landed in that area. <span class="share-ex n">27% of news coverage</span> is the same for news stories. When the pink number is clearly bigger,
+      the labs are ahead of the headlines.
+    </div>
     <div class="rmap">
       {% for a in r.areas %}
       {% set sig = signal_label[a.signal] %}
@@ -35,15 +41,19 @@
           <span class="rsig {{ sig[1] }}" title="{{ sig[2] }}">{{ sig[0] }}</span>
           <span>{{ a.count }} research post{{ 's' if a.count != 1 }} · {{ a.news }} news stor{{ 'ies' if a.news != 1 else 'y' }}</span>
         </div>
-        <div class="bars" role="img" aria-label="Research share {{ '%.0f' % (a.r_share * 100) }} percent, news share {{ '%.0f' % (a.n_share * 100) }} percent">
-          <div class="bar"><span class="bl">Research</span><span class="track"><i class="r" style="width: {{ [a.r_share * 250, 100] | min }}%"></i></span><span class="bv">{{ '%.0f' % (a.r_share * 100) }}%</span></div>
-          <div class="bar"><span class="bl">News</span><span class="track"><i class="n" style="width: {{ [a.n_share * 250, 100] | min }}%"></i></span><span class="bv">{{ '%.0f' % (a.n_share * 100) }}%</span></div>
+        <div class="shares">
+          <div class="share r"><b>{{ '%.0f' % (a.r_share * 100) }}%</b><span>of lab research</span></div>
+          <div class="share n"><b>{{ '%.0f' % (a.n_share * 100) }}%</b><span>of news coverage</span></div>
+        </div>
+        <div class="bars" aria-hidden="true">
+          <span class="track"><i class="r" style="width: {{ [a.r_share * 250, 100] | min }}%"></i></span>
+          <span class="track"><i class="n" style="width: {{ [a.n_share * 250, 100] | min }}%"></i></span>
         </div>
         <div class="dprod"><span class="label">Products</span>{% for p in a.products.split(', ') %}<span class="pchip">{{ p }}</span>{% endfor %}</div>
-        {% if a.labs %}<p class="rlabs"><b>Who's researching it:</b> {{ a.labs[:5] | join(', ') }}{% if a.labs|length > 5 %} +{{ a.labs|length - 5 }}{% endif %}</p>{% endif %}
+        {% if a.labs %}<div class="rlabs"><span class="label">Who's researching it</span>{% for l in a.labs[:6] %}{{ lab(l, True) }}{% endfor %}{% if a.labs|length > 6 %}<small>+{{ a.labs|length - 6 }} more</small>{% endif %}</div>{% endif %}
         {% if a.sellers %}<p class="rsell">Also sell in this space: {{ a.sellers | join(', ') }}</p>{% endif %}
         {% if a.top %}
-        <ul class="rtop">{% for p in a.top[:2] %}<li><a href="{{ p.link }}" target="_blank" rel="noopener noreferrer">{{ p.title }}</a> <span>{{ p.source }}</span></li>{% endfor %}</ul>
+        <ul class="rtop">{% for p in a.top[:2] %}<li>{{ lab(p.source, True) }} <a href="{{ p.link }}" target="_blank" rel="noopener noreferrer">{{ p.title }}</a></li>{% endfor %}</ul>
         {% endif %}
       </div>
       {% endfor %}
@@ -59,13 +69,14 @@
     </div>
     <div class="row wrap-row rfilters">
       <span class="label">Lab</span>
-      <select id="lab-filter" class="lab-select"><option value="">All labs</option>{% for l in r.labs %}<option>{{ l }}</option>{% endfor %}</select>
+      <a href="#" class="chip on" data-lab="">All labs</a>
+      {% for l, n in r.lab_counts %}<a href="#" class="labchip lab{{ r.colors.get(l, 15) }}" data-lab="{{ l }}">{{ l }} <small>{{ n }}</small></a>{% endfor %}
       <span class="count"><span id="rcount">{{ r.posts|length }}</span> posts</span>
     </div>
     <ul class="rlist" id="rlist">
       {% for p in r.posts %}
       <li class="ritem" data-rtype="{{ p.rtype }}" data-lab="{{ p.source }}">
-        <div class="rmeta"><b>{{ p.source }}</b> · {{ p.published | ago }} · <span class="rtype{% if p.rtype == 'Vendor product post' %} promo{% endif %}">{{ p.rtype }}</span></div>
+        <div class="rmeta">{{ lab(p.source, True) }} {{ p.published | ago }} · <span class="rtype{% if p.rtype == 'Vendor product post' %} promo{% endif %}">{{ p.rtype }}</span></div>
         <a class="rtitle" href="{{ p.link }}" target="_blank" rel="noopener noreferrer">{{ p.title }}</a>
         {% if p.summary_line %}<p class="rsum">{{ p.summary_line }}</p>{% endif %}
         {% if p.areas %}<div class="rareas">→ {% for a in p.areas[:3] %}<span class="pchip">{{ a }}</span>{% endfor %}</div>{% endif %}
@@ -83,9 +94,10 @@
     items.forEach(li => { const ok = (!rtype || li.dataset.rtype === rtype) && (!lab || li.dataset.lab === lab); li.hidden = !ok; n += ok; });
     document.getElementById("rcount").textContent = n;
     document.querySelectorAll("a[data-rtype]").forEach(c => c.classList.toggle("on", c.dataset.rtype === rtype));
+    document.querySelectorAll("a[data-lab]").forEach(c => c.classList.toggle("on", c.dataset.lab === lab));
   }
   document.querySelectorAll("a[data-rtype]").forEach(c => c.addEventListener("click", e => { e.preventDefault(); rtype = c.dataset.rtype; apply(); }));
-  document.getElementById("lab-filter").addEventListener("change", e => { lab = e.target.value; apply(); });
+  document.querySelectorAll("a[data-lab]").forEach(c => c.addEventListener("click", e => { e.preventDefault(); lab = c.dataset.lab; apply(); }));
 })();
 </script>
 {% endblock %}

@@ -1,0 +1,308 @@
+"""FastAPI app: background refresher + TL;DR card feed + JSON API.
+
+Run:  .venv/bin/uvicorn app.main:app --reload     then open http://localhost:8000
+"""
+import asyncio
+import logging
+import re
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+
+from fastapi import BackgroundTasks, FastAPI, Request
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
+
+from . import store
+from .cluster import group_stories, trending_themes
+from .impact import audiences_for, by_audience, market_watch
+from .trust import assess, relevance
+from . import config
+from .config import AI_MAX_PER_REFRESH, BASE_DIR, CATEGORIES, REFRESH_MINUTES
+from .enrich import BASE_SCORE
+from .enrich import ClaudeEnricher, rules_enrich
+from .sources import SOURCES
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("technews")
+
+claude = ClaudeEnricher()
+state = {"last_refresh": None, "last_summary": "Starting up…", "running": False}
+_refresh_lock = threading.Lock()
+
+
+def _fetch(source):
+    try:
+        return source.name, source.fetch(), None
+    except Exception as e:  # one broken feed shouldn't stop the rest
+        return source.name, [], e
+
+
+def refresh():
+    """Fetch every source, store new articles, then enrich them."""
+    if not _refresh_lock.acquire(blocking=False):
+        return  # a refresh is already running
+    state["running"] = True
+    try:
+        added, failed = 0, []
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for name, articles, err in pool.map(_fetch, SOURCES):
+                if err:
+                    failed.append(name)
+                    log.warning("%s failed: %s", name, err)
+                else:
+                    added += store.add_articles(articles)
+
+        for a in store.unenriched():  # instant, free cards for everything new
+            store.save_enrichment(a["id"], rules_enrich(a))
+
+        upgraded = 0
+        if claude.enabled:
+            for aid, r in claude.enrich(store.not_ai_enriched(AI_MAX_PER_REFRESH)).items():
+                store.save_enrichment(aid, r)
+                upgraded += 1
+
+        pruned = store.prune()
+        state["last_refresh"] = datetime.now(timezone.utc)
+        state["last_summary"] = (f"{added} new · {upgraded} AI-summarized · {pruned} pruned"
+                                 + (f" · failed: {', '.join(failed)}" if failed else ""))
+        log.info("Refresh done: %s", state["last_summary"])
+    finally:
+        state["running"] = False
+        _refresh_lock.release()
+
+
+async def _scheduler():
+    while True:
+        await asyncio.to_thread(refresh)
+        await asyncio.sleep(REFRESH_MINUTES * 60)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    store.init()
+    task = asyncio.create_task(_scheduler())
+    yield
+    task.cancel()
+
+
+app = FastAPI(title="Tech News Tracker", lifespan=lifespan)
+templates = Jinja2Templates(directory=BASE_DIR / "templates")
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+
+
+def time_ago(iso: str) -> str:
+    secs = (datetime.now(timezone.utc) - datetime.fromisoformat(iso)).total_seconds()
+    for unit, size in (("d", 86400), ("h", 3600), ("m", 60)):
+        if secs >= size:
+            return f"{int(secs // size)}{unit} ago"
+    return "just now"
+
+
+def ago_markup(iso: str) -> Markup:
+    """A <time> tag the browser keeps up to date (see tickAgo in base.html)."""
+    return Markup('<time class="ago" datetime="{}">{}</time>').format(iso, time_ago(iso))
+
+
+# Page URLs differ between the live app ("/week") and the static site ("week.html").
+PAGES = {"today": ("/", "index.html"), "week": ("/week", "week.html"), "impact": ("/impact", "impact.html"),
+         "all": ("/all", "all.html"), "css": ("/static/style.css", "static/style.css")}
+
+
+def url(name: str) -> str:
+    return PAGES[name][1 if templates.env.globals.get("static") else 0]
+
+
+templates.env.filters["ago"] = ago_markup
+templates.env.globals.update(url=url, static=False)
+
+
+_WORD = re.compile(r"[a-z0-9]+")
+
+
+def summary_line(s: dict) -> str:
+    """The one-line summary under the headline, or "" if it would just repeat the headline."""
+    line = (s.get("tldr") or "").strip()
+    head, body = set(_WORD.findall(s["title"].lower())), set(_WORD.findall(line.lower()))
+    if not line or not body or len(head & body) / len(body) > 0.7:
+        return ""
+    return line
+
+
+SORTS = {
+    "newest": ("Newest", lambda s: (s["published"][:10], s["importance"], s["relevance"], s["published"])),
+    "importance": ("Most important", lambda s: (s["importance"], s["relevance"], s["published"])),
+    "relevance": ("Most relevant", lambda s: (s["relevance"], s["importance"], s["published"])),
+}
+
+
+def get_stories(company="", category="", q="", min_importance=1, sort="newest") -> tuple[list[dict], list]:
+    """Group ALL recent articles into stories first, then filter, so a story isn't
+    split just because only some of its articles mention the selected company."""
+    stories = group_stories(store.query(limit=5000))
+    themes = trending_themes(stories)
+    q_rx = re.compile(r"\b" + re.escape(q.strip()), re.IGNORECASE) if q.strip() else None
+
+    def keep(s):
+        if s["importance"] < min_importance:
+            return False
+        if company and company not in s["companies"]:
+            return False
+        if category and category not in s["categories"]:
+            return False
+        if q_rx and not any(q_rx.search(f"{a['title']} {a['summary']} {a['tldr']}") for a in s["members"]):
+            return False
+        return True
+
+    stories = [s for s in stories if keep(s)]
+    for s in stories:
+        s["relevance"] = relevance(s, q.strip())
+        s["trust"] = assess(s)
+        s["audiences"] = audiences_for(s)
+        s["summary_line"] = summary_line(s)
+    stories.sort(key=SORTS.get(sort, SORTS["newest"])[1], reverse=True)
+    return stories, themes
+
+
+BRIEF_SIZE = 10
+BRIEF_MAX_PER_TOPIC = 3      # keep the brief varied
+BRIEF_MAX_ADVISORIES = 2     # CISA alerts would otherwise crowd everything out
+
+
+def pick_brief(stories: list[dict]) -> list[dict]:
+    """The ~10 stories worth reading today: recent, important, widely covered, varied."""
+    now = datetime.now(timezone.utc)
+    pool: list[dict] = []
+    for hours in (36, 72, 168):  # widen the window on slow news days
+        cutoff = (now - timedelta(hours=hours)).isoformat()
+        pool = [s for s in stories if s["published"] >= cutoff and s["importance"] >= 3]
+        if len(pool) >= BRIEF_SIZE:
+            break
+    pool.sort(key=lambda s: (s["importance"], s["relevance"], s["published"]), reverse=True)
+    picked, per_topic, advisories = [], Counter(), 0
+    for s in pool:
+        if per_topic[s["category"]] >= BRIEF_MAX_PER_TOPIC:
+            continue
+        if s["kind"] == "advisory":
+            if advisories >= BRIEF_MAX_ADVISORIES:
+                continue
+            advisories += 1
+        per_topic[s["category"]] += 1
+        picked.append(s)
+        if len(picked) == BRIEF_SIZE:
+            break
+    return picked
+
+
+# Everything the "How ranking works" panel shows comes straight from the settings
+# the code actually uses, so the explanation can never drift from the behavior.
+RANKING_KEY = {
+    "importance": config.IMPORTANCE_SCALE,
+    "rules_base": BASE_SCORE,
+    "relevance_topics": config.RELEVANCE_TOPIC_POINTS,
+    "relevance_company": config.RELEVANCE_COMPANY_POINTS,
+    "relevance_sources": config.RELEVANCE_SOURCE_POINTS,
+    "relevance_coverage": config.RELEVANCE_COVERAGE_POINTS,
+    "relevance_search": config.RELEVANCE_SEARCH_POINTS,
+    "profiles": config.SOURCE_PROFILES,
+}
+
+
+NO_FILTERS = {"company": "", "category": "", "q": "", "hot": False, "sort": "newest"}
+
+
+def _render(request, template, mode, **ctx):
+    ctx.setdefault("f", NO_FILTERS)
+    return templates.TemplateResponse(request, template, {
+        "mode": mode, "companies": store.company_counts(), "categories": CATEGORIES,
+        "ai_status": claude.status, "ai_on": claude.enabled, "state": state, "n_sources": len(SOURCES),
+        "sorts": {k: v[0] for k, v in SORTS.items()}, "key": RANKING_KEY, "audience_info": config.AUDIENCES,
+        **ctx,
+    })
+
+
+def last_days(stories: list[dict], days: int) -> list[dict]:
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    return [s for s in stories if s["published"] >= cutoff]
+
+
+@app.get("/")
+def today(request: Request):
+    stories, themes = get_stories()
+    return _render(request, "feed.html", "today", stories=pick_brief(stories), themes=themes[:4],
+                   total=len(stories))
+
+
+WEEK_SECTIONS = [
+    ("AI security", ["AI Security"]),
+    ("Vulnerabilities to patch", ["Vulnerability"]),
+    ("Breaches & attacks", ["Breach / Attack"]),
+    ("AI industry", ["AI & Models"]),
+    ("Corporate & leadership", ["Corporate & Leadership"]),
+    ("Policy & business", ["Policy & Legal", "Business"]),
+    ("Product news", ["Product"]),
+]
+
+
+@app.get("/week")
+def week(request: Request):
+    stories, _ = get_stories()
+    week_stories = last_days(stories, 7)
+    rank = lambda s: (s["importance"], s["relevance"], len(s["sources"]), s["published"])
+    ranked = sorted(week_stories, key=rank, reverse=True)
+    sections = []
+    for title, cats in WEEK_SECTIONS:
+        items = [s for s in ranked if s["category"] in cats]
+        if items:
+            sections.append({"title": title, "count": len(items), "stories": items[:3]})
+    now = datetime.now(timezone.utc)
+    return _render(request, "week.html", "week",
+                   top=ranked[:5], sections=sections,
+                   themes=trending_themes(stories, hours=168, min_sources=3, top=6),
+                   stats={"stories": len(week_stories),
+                          "must_know": sum(1 for s in week_stories if s["importance"] >= 4),
+                          "confirmed": sum(1 for s in week_stories if s["trust"]["level"] == "strong")},
+                   week_label=f"{(now - timedelta(days=6)):%b %-d} – {now:%b %-d, %Y}")
+
+
+@app.get("/impact")
+def impact(request: Request):
+    stories, _ = get_stories()
+    week_stories = last_days(stories, 7)
+    rows, private, bench = market_watch(week_stories)
+    return _render(request, "impact.html", "impact",
+                   market=rows, private=private, bench=bench, groups=by_audience(week_stories))
+
+
+@app.get("/all")
+def feed(request: Request):
+    """Every story; search, filters and sorting run in the browser (see feed.html)."""
+    stories, themes = get_stories()
+    return _render(request, "feed.html", "all", stories=stories[:400], themes=themes, total=len(stories))
+
+
+@app.post("/refresh")
+def manual_refresh(request: Request, background: BackgroundTasks):
+    background.add_task(refresh)
+    back = request.headers.get("referer", "/")
+    return RedirectResponse(back if back.startswith(str(request.base_url)) else "/", status_code=303)
+
+
+@app.get("/api/stories")
+def api_stories(company: str = "", category: str = "", q: str = "", min_importance: int = 1,
+                sort: str = "newest", limit: int = 50):
+    stories, themes = get_stories(company, category, q, min_importance, sort)
+    slim = [{k: v for k, v in s.items() if k != "members"} | {
+        "coverage": [{"source": a["source"], "title": a["title"], "link": a["link"]} for a in s["members"]]
+    } for s in stories[:min(limit, 150)]]
+    return {"themes": themes, "stories": slim}
+
+
+@app.get("/api/articles")
+def api_articles(company: str = "", category: str = "", q: str = "", min_importance: int = 1, limit: int = 50):
+    rows = store.query(company or None, category or None, q or None, min_importance, min(limit, 500))
+    return [dict(r) for r in rows]

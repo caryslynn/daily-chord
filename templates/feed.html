@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% import "_card.html" as c with context %}
+{% block title %}{{ "Today" if mode == "today" else "All stories" }}{% endblock %}
+
+{% block search %}
+{% if mode == 'all' %}
+<form class="search" onsubmit="return false">
+  <input type="search" id="q" placeholder="Search…" autocomplete="off">
+</form>
+{% endif %}
+{% endblock %}
+
+{% block subheader %}
+{% if themes %}
+<nav class="row" aria-label="Trending themes">
+  <span class="label">Trending</span>
+  {% for term, n in themes %}
+    <a class="theme t{{ loop.index0 % 4 }}" href="{{ url('all') }}?q={{ term | urlencode }}" title="In headlines from {{ n }} different sources in the last 48h">#{{ term }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+{% if mode == 'all' %}
+{# Filtering, search and sorting all happen in the browser (see script below), so this page
+   works the same on the live app and on the static website. #}
+<details class="filters" id="filters">
+  <summary>
+    <span class="btn" id="filter-btn">⚙ Filters</span>
+    <button type="button" class="btn" id="hot">🔥 Must-know only</button>
+    <button type="button" class="btn" id="clear" hidden>Clear</button>
+    <span class="count"><span id="count">{{ stories|length }}</span> stories</span>
+    <span class="spacer"></span>
+    <span class="label">Sort</span>
+    <span class="seg" id="sort">
+      {% for key_, label in sorts.items() %}<a href="#" data-sort="{{ key_ }}">{{ label }}</a>{% endfor %}
+    </span>
+  </summary>
+  <nav class="row" aria-label="Companies">
+    <span class="label">Watch</span>
+    <a href="#" class="chip" data-company="">All</a>
+    {% for name, n in companies.items() if n %}<a href="#" class="chip" data-company="{{ name }}">{{ name }}</a>{% endfor %}
+  </nav>
+  <nav class="row" aria-label="Topics">
+    <span class="label">Topic</span>
+    <a href="#" class="chip" data-category="">Any</a>
+    {% for cat in categories %}<a href="#" class="chip" data-category="{{ cat }}">{{ cat }}</a>{% endfor %}
+  </nav>
+</details>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<main class="{{ 'brief' if mode == 'today' else 'grid' }}" id="feed">
+  {% if mode == 'today' and stories %}
+  <div class="intro">
+    <h2>{{ stories|length }} things worth knowing today</h2>
+    <p>Picked from {{ total }} stories across {{ n_sources }} sources · about 2 minutes · tap a card for more</p>
+  </div>
+  {% endif %}
+  {% for s in stories %}
+    {% if mode == 'all' %}
+    <div class="item" data-imp="{{ s.importance }}" data-rel="{{ s.relevance }}" data-pub="{{ s.published }}"
+         data-cats="|{{ s.categories | join('|') }}|" data-cos="|{{ s.companies | join('|') }}|"
+         data-text="{{ s.members | map(attribute='title') | join(' ') }} {{ s.summary or '' }} {{ s.tldr or '' }}">
+      {{ c.card(s, show_rel=True) }}
+    </div>
+    {% else %}
+    {{ c.card(s, number=loop.index) }}
+    {% if loop.last %}
+    <div class="done">
+      <p>✓ That's today. You're caught up.</p>
+      <a class="btn" href="{{ url('week') }}">See the week so far →</a>
+    </div>
+    {% endif %}
+    {% endif %}
+  {% else %}
+  <div class="empty">{% if state.running or not state.last_refresh %}Fetching the first batch of news… refresh in a few seconds.{% else %}No stories yet.{% endif %}</div>
+  {% endfor %}
+  {% if mode == 'all' %}<div class="empty" id="none" hidden>Nothing matches. Try clearing a filter.</div>{% endif %}
+</main>
+
+{% if mode == 'all' %}
+<script>
+(() => {
+  const feed = document.getElementById("feed");
+  const items = [...feed.querySelectorAll(".item")];
+  const params = new URLSearchParams(location.search);
+  const state = {
+    q: params.get("q") || "", company: params.get("company") || "", category: params.get("category") || "",
+    hot: params.get("hot") === "true", sort: params.get("sort") || "newest",
+  };
+  const q = document.getElementById("q");
+  q.value = state.q;
+
+  const sorters = {
+    newest: (a, b) => b.dataset.pub.slice(0, 10).localeCompare(a.dataset.pub.slice(0, 10))
+                   || b.dataset.imp - a.dataset.imp || b.dataset.rel - a.dataset.rel || b.dataset.pub.localeCompare(a.dataset.pub),
+    importance: (a, b) => b.dataset.imp - a.dataset.imp || b.dataset.rel - a.dataset.rel || b.dataset.pub.localeCompare(a.dataset.pub),
+    relevance: (a, b) => b.dataset.rel - a.dataset.rel || b.dataset.imp - a.dataset.imp || b.dataset.pub.localeCompare(a.dataset.pub),
+  };
+  const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  function apply() {
+    const rx = state.q.trim() ? new RegExp("\\b" + escape(state.q.trim()), "i") : null;
+    let shown = 0;
+    items.sort(sorters[state.sort] || sorters.newest).forEach(el => {
+      const d = el.dataset;
+      const ok = (!state.hot || d.imp >= 4)
+        && (!state.company || d.cos.includes("|" + state.company + "|"))
+        && (!state.category || d.cats.includes("|" + state.category + "|"))
+        && (!rx || rx.test(d.text));
+      el.hidden = !ok;
+      if (ok) shown++;
+      feed.appendChild(el);
+    });
+    feed.appendChild(document.getElementById("none"));
+    document.getElementById("none").hidden = shown > 0;
+    document.getElementById("count").textContent = shown;
+
+    // Reflect state in the controls and the URL (so filtered views can be shared as links).
+    const filtering = state.q || state.company || state.category || state.hot;
+    document.getElementById("hot").classList.toggle("on", state.hot);
+    document.getElementById("clear").hidden = !filtering;
+    document.getElementById("filter-btn").textContent = "⚙ Filters" + (state.company || state.category ? " · on" : "");
+    document.querySelectorAll("[data-sort]").forEach(a => a.classList.toggle("on", a.dataset.sort === state.sort));
+    document.querySelectorAll("[data-company]").forEach(a => a.classList.toggle("on", a.dataset.company === state.company));
+    document.querySelectorAll("[data-category]").forEach(a => a.classList.toggle("on", a.dataset.category === state.category));
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(state)) if (v && !(k === "sort" && v === "newest")) p.set(k, v);
+    history.replaceState(null, "", location.pathname + (p.toString() ? "?" + p : ""));
+  }
+
+  if (state.company || state.category) document.getElementById("filters").open = true;
+  q.addEventListener("input", () => { state.q = q.value; apply(); });
+  document.getElementById("hot").addEventListener("click", e => { e.preventDefault(); state.hot = !state.hot; apply(); });
+  document.getElementById("clear").addEventListener("click", e => {
+    e.preventDefault(); Object.assign(state, { q: "", company: "", category: "", hot: false }); q.value = ""; apply();
+  });
+  document.querySelectorAll("[data-sort]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); state.sort = a.dataset.sort; apply(); }));
+  document.querySelectorAll("[data-company]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); state.company = a.dataset.company; apply(); }));
+  document.querySelectorAll("[data-category]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); state.category = a.dataset.category; apply(); }));
+  apply();
+})();
+</script>
+{% endif %}
+{% endblock %}

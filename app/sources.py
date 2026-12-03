@@ -1,0 +1,129 @@
+"""Pluggable news sources.
+
+Every source subclasses `Source` and returns a list of article dicts from fetch().
+To add a new one (e.g. an X/Twitter source later), write a subclass and add an
+instance to SOURCES at the bottom of this file. Nothing else needs to change.
+"""
+import html
+import json
+import re
+import urllib.request
+from abc import ABC, abstractmethod
+from datetime import date, datetime, timedelta, timezone
+
+import feedparser
+
+USER_AGENT = "tech-news-tracker/2.0"
+
+
+def http_get(url: str, timeout: int = 20) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def clean(text: str, max_len: int) -> str:
+    """Strip HTML tags/entities and collapse whitespace."""
+    text = re.sub(r"<[^>]+>", " ", html.unescape(text or ""))
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:max_len] + ("…" if len(text) > max_len else "")
+
+
+def article(*, link, title, summary, published, source, kind) -> dict:
+    return {
+        "link": link,
+        "title": clean(title, 220),
+        "summary": clean(summary, 700),
+        "published": published.astimezone(timezone.utc).isoformat(),
+        "source": source,
+        "kind": kind,  # news | vendor | advisory
+    }
+
+
+class Source(ABC):
+    def __init__(self, name: str, kind: str):
+        self.name, self.kind = name, kind
+
+    @abstractmethod
+    def fetch(self) -> list[dict]:
+        ...
+
+
+class RSSSource(Source):
+    """Any RSS or Atom feed (feedparser handles both)."""
+
+    def __init__(self, name: str, kind: str, url: str):
+        super().__init__(name, kind)
+        self.url = url
+
+    def fetch(self) -> list[dict]:
+        feed = feedparser.parse(http_get(self.url))
+        out = []
+        for e in feed.entries:
+            link, title = e.get("link", ""), e.get("title", "")
+            if not link.startswith("http") or not title:
+                continue
+            t = e.get("published_parsed") or e.get("updated_parsed")
+            published = datetime(*t[:6], tzinfo=timezone.utc) if t else datetime.now(timezone.utc)
+            out.append(article(link=link, title=title, summary=e.get("summary", ""),
+                               published=published, source=self.name, kind=self.kind))
+        return out
+
+
+class CisaKevSource(Source):
+    """CISA Known Exploited Vulnerabilities catalog (JSON, not RSS).
+
+    Everything in KEV is being exploited in the wild, so these are high signal.
+    """
+
+    URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+
+    def __init__(self, days: int = 14):
+        super().__init__("CISA KEV", "advisory")
+        self.days = days
+
+    def fetch(self) -> list[dict]:
+        data = json.loads(http_get(self.URL))
+        cutoff = date.today() - timedelta(days=self.days)
+        out = []
+        for v in data.get("vulnerabilities", []):
+            added = date.fromisoformat(v["dateAdded"])
+            if added < cutoff:
+                continue
+            ransomware = " Known ransomware use." if v.get("knownRansomwareCampaignUse") == "Known" else ""
+            out.append(article(
+                link=f"https://nvd.nist.gov/vuln/detail/{v['cveID']}",
+                title=f"{v['cveID']}: {v['vulnerabilityName']}",
+                summary=(f"{v['vendorProject']} {v['product']}. {v['shortDescription']}"
+                         f" Required action: {v['requiredAction']} Due {v['dueDate']}.{ransomware}"),
+                published=datetime(added.year, added.month, added.day, tzinfo=timezone.utc),
+                source=self.name, kind=self.kind,
+            ))
+        return out
+
+
+SOURCES: list[Source] = [
+    # General tech news
+    RSSSource("Hacker News", "news", "https://news.ycombinator.com/rss"),
+    RSSSource("Ars Technica", "news", "https://feeds.arstechnica.com/arstechnica/index"),
+    RSSSource("The Verge", "news", "https://www.theverge.com/rss/index.xml"),
+    RSSSource("TechCrunch", "news", "https://techcrunch.com/feed/"),
+    RSSSource("CNBC Tech", "news", "https://www.cnbc.com/id/19854910/device/rss/rss.html"),
+    # Security news
+    RSSSource("BleepingComputer", "news", "https://www.bleepingcomputer.com/feed/"),
+    RSSSource("The Hacker News", "news", "https://feeds.feedburner.com/TheHackersNews"),
+    RSSSource("Krebs on Security", "news", "https://krebsonsecurity.com/feed/"),
+    RSSSource("Dark Reading", "news", "https://www.darkreading.com/rss.xml"),
+    RSSSource("The Register Security", "news", "https://www.theregister.com/security/headlines.atom"),
+    # Big players' own blogs
+    RSSSource("Microsoft Security Blog", "vendor", "https://www.microsoft.com/en-us/security/blog/feed/"),
+    RSSSource("Google Security Blog", "vendor", "https://security.googleblog.com/feeds/posts/default"),
+    RSSSource("AWS Security Blog", "vendor", "https://aws.amazon.com/blogs/security/feed/"),
+    RSSSource("OpenAI News", "vendor", "https://openai.com/news/rss.xml"),
+    RSSSource("NVIDIA Blog", "vendor", "https://blogs.nvidia.com/feed/"),
+    RSSSource("Unit 42 (Palo Alto)", "vendor", "https://unit42.paloaltonetworks.com/feed/"),
+    RSSSource("Cisco Talos", "vendor", "https://blog.talosintelligence.com/rss/"),
+    # Government advisories
+    RSSSource("CISA Advisories", "advisory", "https://www.cisa.gov/cybersecurity-advisories/all.xml"),
+    CisaKevSource(),
+]

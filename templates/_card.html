@@ -1,0 +1,70 @@
+{% set cat_color = {
+  "Vulnerability": "c-pink", "Breach / Attack": "c-pink", "AI Security": "c-grad", "AI & Models": "c-purple",
+  "Policy & Legal": "c-blue", "Corporate & Leadership": "c-grad2", "Product": "c-blue", "Business": "c-green", "Other": "c-gray"} %}
+
+{# One story card. number: show a rank badge; show_rel: show the relevance % #}
+{% macro card(s, number=None, show_rel=False) %}
+<article class="card i{{ s.importance }}" onclick="if(!event.target.closest('a'))this.classList.toggle('open')">
+  <div class="meta">
+    {% if number %}<span class="num">{{ number }}</span>{% endif %}
+    <span class="pill {{ cat_color.get(s.category, 'c-gray') }}">{{ s.category }}</span>
+    {% for co in s.companies[:3] %}<span class="pill co">{{ co }}</span>{% endfor %}
+    {% if s.companies|length > 3 %}<span class="pill co">+{{ s.companies|length - 3 }}</span>{% endif %}
+    <span class="heat" title="Importance {{ s.importance }}/5">{% for i in range(5) %}{% if i < s.importance %}<b>●</b>{% else %}●{% endif %}{% endfor %}</span>
+  </div>
+  <div class="headline">{{ s.title }}</div>
+  {% if s.summary_line %}<p class="oneline">{{ s.summary_line }}</p>{% endif %}
+  {% if s.why %}<p class="why">{{ s.why }}</p>{% endif %}
+  <div class="trustline {{ s.trust.level }}">
+    <span class="trust {{ s.trust.level }}">{{ s.trust.label }}</span>
+    <span class="say">{{ s.trust.line }}</span>
+  </div>
+  <div class="foot">
+    {% if s.members|length > 1 %}
+      <span class="multi" title="{{ s.sources|join(', ') }}">◎ {{ s.members|length }} articles · {{ s.sources|length }} source{{ 's' if s.sources|length > 1 }}</span>
+    {% else %}
+      <span>{{ s.source }}</span>
+    {% endif %}
+    <span>· {{ s.published | ago }}</span>
+    {% if s.enriched_by == 'claude' %}<span class="ai">· ✦ AI</span>{% endif %}
+    <span class="spacer"></span>
+    {% if show_rel %}<span class="rel" title="Relevance to the team, 0-100">{{ s.relevance }}% relevant</span>{% endif %}
+  </div>
+  <div class="more">
+    {% if s.summary and s.summary != s.summary_line %}<p>{{ s.summary }}</p>{% endif %}
+    {% if s.audiences %}
+      <div class="who"><span class="label">Matters to</span>
+        {% for a in s.audiences %}<span class="aud">{{ audience_info[a].icon }} {{ a }}</span>{% endfor %}
+      </div>
+    {% endif %}
+    <div class="sources-box">
+      <div class="label">About the source{{ 's' if s.trust.sources|length > 1 }}</div>
+      <ul>
+        {% for name, note in s.trust.sources %}<li><strong>{{ name }}:</strong> {{ note }}</li>{% endfor %}
+        {% for c in s.trust.caveats %}<li>{{ c }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% if s.members|length > 1 %}
+      <ul class="coverage">
+        {% for a in s.members %}
+        <li><span class="src">{{ a.source }}</span><a href="{{ a.link }}" target="_blank" rel="noopener noreferrer">{{ a.title }}</a></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <a href="{{ s.link }}" target="_blank" rel="noopener noreferrer">Read the full story ↗</a>
+    {% endif %}
+  </div>
+</article>
+{% endmacro %}
+
+{# Compact one-line story row, for the weekly and impact pages #}
+{% macro row(s) %}
+<li class="srow i{{ s.importance }}">
+  <span class="heat">{% for i in range(5) %}{% if i < s.importance %}<b>●</b>{% else %}●{% endif %}{% endfor %}</span>
+  <div>
+    <a href="{{ s.link }}" target="_blank" rel="noopener noreferrer" class="stitle">{{ s.title }}</a>
+    {% if s.summary_line %}<div class="ssum">{{ s.summary_line }}</div>{% endif %}
+    <div class="sline"><span class="trust {{ s.trust.level }}">{{ s.trust.label }}</span> {{ s.trust.line }}</div>
+  </div>
+</li>
+{% endmacro %}

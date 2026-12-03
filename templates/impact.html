@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% import "_card.html" as c with context %}
+{% block title %}Real-world impact{% endblock %}
+
+{% macro change(v) -%}
+  {%- if v is none %}<span class="chg">–</span>
+  {%- elif v >= 0 %}<span class="chg up">▲ {{ "%.1f"|format(v) }}%</span>
+  {%- else %}<span class="chg down">▼ {{ "%.1f"|format(-v) }}%</span>{% endif -%}
+{%- endmacro %}
+
+{% block content %}
+<main class="page">
+  <section class="hero">
+    <div class="eyebrow">Real-world impact · last 7 days</div>
+    <h2>What this news means outside the newsroom</h2>
+    <p class="lede">How the companies in the news are doing on the stock market, and who each week's stories actually affect.</p>
+  </section>
+
+  <section>
+    <h3 class="sec">📈 Market watch</h3>
+    <p class="note">{% if bench %}Today the {{ bench.name }} is {{ "%+.1f"|format(bench.day) }}%. {% endif %}Biggest movers today are listed first. Each "why it's moving" line compares the stock with its peers and the overall market, then quotes a market headline if one explains the move. Headlines are clues, not proof of cause. Not investment advice.</p>
+    <div class="market">
+      <div class="mhead"><span>Company</span><span>Price</span><span>Today</span><span>5 days</span><span>Last month</span><span>This week's news</span></div>
+      {% for r in market %}
+      <div class="mrow">
+        <div class="mco"><strong>{{ r.company }}</strong><span>{{ r.ticker }}</span></div>
+        {% if r.quote %}
+          <div class="mprice">${{ "{:,.2f}".format(r.quote.price) }}</div>
+          <div>{{ change(r.quote.day) }}</div>
+          <div>{{ change(r.quote.week) }}</div>
+          <div class="spark">
+            <svg width="{{ r.spark.width }}" height="{{ r.spark.height }}" role="img" aria-label="{{ r.company }} closing prices over the last month">
+              <path d="{{ r.spark.path }}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+              <circle cx="{{ r.spark.last[0] }}" cy="{{ r.spark.last[1] }}" r="3" fill="var(--blue)" stroke="#fff" stroke-width="2"/>
+              {% for h in r.spark.hover %}<rect x="{{ h.x - h.w / 2 }}" y="0" width="{{ h.w }}" height="{{ r.spark.height }}" fill="transparent"><title>{{ h.label }}</title></rect>{% endfor %}
+            </svg>
+            {{ change(r.quote.month) }}
+          </div>
+        {% else %}
+          <div class="mna" style="grid-column: span 4">Price unavailable right now</div>
+        {% endif %}
+        <div class="mnews">
+          {% if r.news_count %}
+            <span class="ncount">{{ r.news_count }} stor{{ 'ies' if r.news_count != 1 else 'y' }}{% if r.must_know %} · <b>{{ r.must_know }} must-know</b>{% endif %}</span>
+            {% for s in r.top[:1] %}<a href="{{ s.link }}" target="_blank" rel="noopener noreferrer" title="{{ s.title }}">{{ s.summary_line or s.title }}</a>{% endfor %}
+          {% else %}<span class="quiet">Nothing in our news feeds this week</span>{% endif %}
+        </div>
+        {% if r.explain %}
+        <div class="mwhy {{ r.explain.kind }}">
+          <span class="whytag">Why it's moving</span>
+          <span>{{ r.explain.pattern }}{% if r.explain.why %} {% if r.explain.link %}<a href="{{ r.explain.link }}" target="_blank" rel="noopener noreferrer">{{ r.explain.why }}</a>{% else %}{{ r.explain.why }}{% endif %}{% endif %}</span>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if private %}<p class="note">Also in the news but privately held (no stock price): {{ private | join(', ') }}.</p>{% endif %}
+  </section>
+
+  <section>
+    <h3 class="sec">🎯 Who this matters to</h3>
+    <p class="note">This week's stories, sorted by who they affect. Each list shows the most important ones first.</p>
+    <div class="sections">
+      {% for g in groups if g.count %}
+      <div class="panel">
+        <h3>{{ g.icon }} {{ g.name }} <small>{{ g.count }} stor{{ 'ies' if g.count != 1 else 'y' }}</small></h3>
+        <p class="why-aud">{{ g.why }}</p>
+        <ul class="rows">{% for s in g.stories %}{{ c.row(s) }}{% endfor %}</ul>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+{% endblock %}

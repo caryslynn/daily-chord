@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal · {% block title %}Tech & Security TL;DR{% endblock %}</title>
+<link rel="stylesheet" href="{{ url('css') }}">
+</head>
+<body>
+{% set base = {"company": f.company, "category": f.category, "q": f.q, "hot": f.hot, "sort": f.sort} %}
+<header>
+  <div class="clock" id="clock" title="Exchange status uses regular trading hours and ignores holidays">
+    {% for city, tz, ex, hours in [
+      ("San Francisco", "America/Los_Angeles", "", ""),
+      ("Texas", "America/Chicago", "", ""),
+      ("New York", "America/New_York", "NYSE", "09:30-16:00"),
+      ("London", "Europe/London", "LSE", "08:00-16:30"),
+      ("Tel Aviv", "Asia/Jerusalem", "", ""),
+      ("Bengaluru", "Asia/Kolkata", "NSE", "09:15-15:30"),
+      ("Beijing", "Asia/Shanghai", "SSE", "09:30-11:30,13:00-15:00"),
+      ("Tokyo", "Asia/Tokyo", "TSE", "09:00-11:30,12:30-15:30"),
+      ("Sydney", "Australia/Sydney", "ASX", "10:00-16:00")] %}
+    <span class="city" data-tz="{{ tz }}" data-hours="{{ hours }}">
+      <span class="cname">{{ city }}</span> <b class="ctime">--:--</b> <span class="cday"></span>
+      {% if ex %}<span class="ex" data-ex="{{ ex }}">{{ ex }}</span>{% endif %}
+    </span>
+    {% endfor %}
+  </div>
+  <div class="wrap">
+    <div class="top">
+      <h1><a href="{{ url('today') }}">Signal</a></h1>
+      <nav class="tabs">
+        <a class="tab {{ 'on' if mode == 'today' }}" href="{{ url('today') }}">Today</a>
+        <a class="tab {{ 'on' if mode == 'week' }}" href="{{ url('week') }}">This week</a>
+        <a class="tab {{ 'on' if mode == 'impact' }}" href="{{ url('impact') }}">Real-world impact</a>
+        <a class="tab {{ 'on' if mode == 'all' }}" href="{{ url('all') }}">All stories</a>
+      </nav>
+      <span class="spacer"></span>
+      {% block search %}{% endblock %}
+      <button class="btn" onclick="document.getElementById('key').showModal()">ⓘ How ranking works</button>
+      {% if not static %}<form method="post" action="/refresh"><button class="btn" title="Fetch latest news now">↻</button></form>{% endif %}
+    </div>
+    {% block subheader %}{% endblock %}
+  </div>
+</header>
+
+{% block content %}{% endblock %}
+
+<footer class="pagefoot">
+  Summaries: {{ ai_status }} ·
+  {% if state.running %}refreshing…{% elif state.last_refresh %}news updated {{ state.last_refresh.isoformat() | ago }}{% endif %}
+  {% if static %} · refreshes hourly{% endif %}
+</footer>
+
+<dialog id="key" onclick="if(event.target===this)this.close()">
+  <div class="key-body">
+    <button class="btn close" onclick="this.closest('dialog').close()">✕</button>
+    <h2>How ranking works</h2>
+
+    <h3>Importance <small>(1–5 dots): how urgent is it?</small></h3>
+    <table class="scale">
+      {% for n, (name, desc) in key.importance.items() %}
+      <tr class="i{{ n }}"><td class="sw"><span></span></td><td class="dots">{% for i in range(5) %}{% if i < n %}<b>●</b>{% else %}●{% endif %}{% endfor %}</td>
+        <td><strong>{{ name }}</strong><br>{{ desc }}</td></tr>
+      {% endfor %}
+    </table>
+    <p class="how">
+      {% if ai_on %}<strong>Scored by Claude</strong> using the scale above.
+      {% else %}<strong>Right now this is scored by keyword rules</strong>, since no AI is connected yet. Each topic starts at:
+        {% for t, pts in key.rules_base.items() %}{{ t }} {{ pts }}{{ ', ' if not loop.last }}{% endfor %}.
+        Then +1 if a watchlist company is involved, +1 for official advisories, and anything CISA says is under active attack is automatically a 5.
+      {% endif %}
+      Stories covered by 3 or more outlets get +1.
+    </p>
+
+    <h3>Relevance <small>(0–100): how close is it to our focus?</small></h3>
+    <ul class="how">
+      <li><strong>Topic:</strong> {% for t, pts in key.relevance_topics.items() if pts %}{{ t }} {{ pts }}{{ ', ' if not loop.last }}{% endfor %}</li>
+      <li><strong>Watchlist companies:</strong> +{{ key.relevance_company[0] }} for the first, +{{ key.relevance_company[1] }} for each extra (max {{ key.relevance_company[2] }})</li>
+      <li><strong>Source type:</strong> {% for t, pts in key.relevance_sources.items() %}{{ {'gov': 'government', 'research': 'threat research', 'vendor': 'company blog'}[t] }} +{{ pts }}{{ ', ' if not loop.last }}{% endfor %}</li>
+      <li><strong>Coverage:</strong> +{{ key.relevance_coverage[0] }} per extra independent outlet (max {{ key.relevance_coverage[1] }})</li>
+      <li><strong>Search:</strong> +{{ key.relevance_search }} when your search term is in the headline</li>
+    </ul>
+    <p class="how"><em>Importance</em> is "how big a deal is this?" and <em>relevance</em> is "how much is this our kind of story?" A huge gadget launch can be important but not very relevant; a small AI-security finding can be very relevant.</p>
+
+    <h3>The trust line on each card</h3>
+    <ul class="how badges">
+      <li><span class="trust strong">✓ Official source</span> Comes straight from CISA, the US government's cyber agency.</li>
+      <li><span class="trust strong">✓ Confirmed</span> Two or more outlets reported it on their own. (Hacker News doesn't count, since it just shares links.)</li>
+      <li><span class="trust ok">◐ One source</span> Only one outlet has it so far. Probably fine, but details may change.</li>
+      <li><span class="trust caution">⚠ Read critically</span> A company talking about itself, a dramatic headline, or claims that aren't confirmed yet.</li>
+    </ul>
+    <p class="how">{% if ai_on %}Claude also adds a note when it spots one-sided framing or missing context.{% else %}Once Claude is connected, it'll also flag one-sided framing or missing context.{% endif %} These are quick rules of thumb to help you decide what to double-check, not a full fact-check.</p>
+
+    <h3>Who's who: our sources</h3>
+    <table class="profiles">
+      {% for name, (type_, company, note) in key.profiles.items() %}
+      <tr><td><strong>{{ name }}</strong></td><td><span class="ptype {{ type_ }}">{{ type_ }}</span></td><td>{{ note }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</dialog>
+<script>
+// World clock: local time in each hub, plus whether its stock exchange is in regular trading hours.
+function tickClock() {
+  const now = new Date();
+  const myDay = now.toLocaleDateString("en-US", { weekday: "short" });
+  document.querySelectorAll("#clock .city").forEach(el => {
+    const tz = el.dataset.tz;
+    el.querySelector(".ctime").textContent = now.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" });
+    const day = now.toLocaleDateString("en-US", { timeZone: tz, weekday: "short" });
+    el.querySelector(".cday").textContent = day !== myDay ? day : "";
+    const ex = el.querySelector(".ex");
+    if (!ex) return;
+    const hm = now.toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const weekday = !["Sat", "Sun"].includes(day);
+    const open = weekday && el.dataset.hours.split(",").some(r => { const [a, b] = r.split("-"); return hm >= a && hm < b; });
+    ex.classList.toggle("open", open);
+    ex.textContent = ex.dataset.ex + (open ? " open" : " closed");
+  });
+}
+tickClock(); setInterval(tickClock, 15000);
+
+// "2h ago" labels are recalculated in the browser, so an hourly snapshot never shows stale times.
+function tickAgo() {
+  const now = Date.now();
+  document.querySelectorAll("time.ago").forEach(el => {
+    const s = (now - new Date(el.getAttribute("datetime"))) / 1000;
+    el.textContent = s >= 86400 ? Math.floor(s / 86400) + "d ago" : s >= 3600 ? Math.floor(s / 3600) + "h ago"
+                   : s >= 60 ? Math.floor(s / 60) + "m ago" : "just now";
+  });
+}
+tickAgo(); setInterval(tickAgo, 60000);
+</script>
+<script>if (location.hash === '#key') document.getElementById('key').showModal();</script>
+</body>
+</html>

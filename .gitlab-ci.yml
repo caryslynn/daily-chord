@@ -1,0 +1,29 @@
+# Builds Signal as a static website and publishes it with GitLab Pages.
+#
+# Runs on every push to the default branch, plus on a schedule. To refresh hourly:
+#   Build > Pipeline schedules > New schedule > interval "0 * * * *" (default branch)
+#
+# Access: set Settings > General > Visibility > Pages to "Only project members"
+# so only coworkers with access to this project can see the site.
+#
+# Later, to turn on Claude summaries: add ANTHROPIC_API_KEY under
+#   Settings > CI/CD > Variables  (Masked + Protected). No code change needed.
+
+pages:
+  image: python:3.12-slim
+  stage: deploy
+  variables:
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  cache:
+    key: signal-news-db          # keeps the news database between runs, so "This week" builds up
+    paths:
+      - data/news.db
+      - .cache/pip
+  script:
+    - pip install --quiet -r requirements.txt
+    - python -m app.export
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

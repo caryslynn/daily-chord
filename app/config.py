@@ -79,6 +79,10 @@ SOURCE_PROFILES = {
     "Cisco Talos": ("research", "Cisco", "Cisco's threat researchers. Usually solid work, though they also sell protection against what they find."),
     "CISA Advisories": ("gov", None, "The US government's cyber defense agency. As official as it gets."),
     "CNBC Tech": ("newsroom", None, "Business TV's tech desk. Good on money and markets, less on technical detail."),
+    "SecurityWeek": ("newsroom", None, "A security trade newsroom with steady, no-drama coverage."),
+    "Breaking Defense": ("newsroom", None, "Defense and national-security reporters. Strong on Pentagon and NSA policy, lighter on tech detail."),
+    "CyberScoop": ("newsroom", None, "Cyber policy reporters who cover Washington, agencies and the people behind the rules."),
+    "The Record": ("newsroom", None, "Recorded Future's newsroom. Editorially independent, strong on nation-state and policy stories."),
     "CISA KEV": ("gov", None, "CISA's list of flaws confirmed to be under attack right now. As official as it gets."),
 }
 

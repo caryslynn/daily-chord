@@ -58,7 +58,7 @@
 <footer class="pagefoot">
   <strong>Daily Chord</strong> · composed from {{ n_sources }} sources · Summaries: {{ ai_status }} ·
   {% if state.running %}refreshing…{% elif state.last_refresh %}news updated {{ state.last_refresh.isoformat() | ago }}{% endif %}
-  {% if static %} · re-tuned every hour{% endif %}
+  {% if static %} · re-tuned every 15 minutes{% endif %}
 </footer>
 
 <dialog id="key" onclick="if(event.target===this)this.close()">

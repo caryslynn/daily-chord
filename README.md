@@ -63,7 +63,7 @@ Then add `XSource("X: @someaccount", "social")` to `SOURCES`.
 ## Sharing it: GitHub Pages (static website)
 
 `python -m app.export` fetches the news and writes the whole site as plain HTML to `public/`.
-`.github/workflows/pages.yml` runs that hourly on GitHub Actions and publishes it with GitHub Pages.
+`.github/workflows/pages.yml` runs that every 15 minutes on GitHub Actions and publishes it with GitHub Pages.
 
 - The site is public but unlisted: search engines are asked not to index it.
 - The news database is carried between runs with the Actions cache. If it's ever evicted,

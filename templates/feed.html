@@ -49,6 +49,22 @@
 {% endblock %}
 
 {% block content %}
+{% if mode == 'today' %}<div class="today">
+<aside class="wire" aria-label="Now playing: latest headlines">
+  <div class="wire-head"><span class="live-dot"></span><strong>Now playing</strong><span class="wire-sub">latest from all {{ n_sources }} sources</span></div>
+  <ol class="wire-list">
+    {% for s in wire %}
+    <li class="wl i{{ s.importance }}" data-pub="{{ s.published }}">
+      <a href="{{ s.link }}" target="_blank" rel="noopener noreferrer">
+        <span class="wmeta">{{ s.published | ago }}{% if s.importance >= 4 %} · <b class="wloud">{{ key.importance[s.importance][0] }}</b>{% endif %} · {{ s.sources[0] }}{% if s.sources|length > 1 %} +{{ s.sources|length - 1 }}{% endif %}</span>
+        <span class="wtitle">{{ s.title }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ol>
+  <a class="wire-more" href="{{ url('all') }}">Everything, newest first →</a>
+</aside>
+{% endif %}
 <main class="{{ 'brief' if mode == 'today' else 'grid' }}" id="feed">
   {% if mode == 'today' and stories %}
   <div class="intro">
@@ -77,6 +93,17 @@
   {% endfor %}
   {% if mode == 'all' %}<div class="empty" id="none" hidden>Nothing in this key. Try clearing a filter.</div>{% endif %}
 </main>
+{% if mode == 'today' %}</div>
+<script>
+// NEW badge on anything from the last hour (computed in the browser, so it stays right between rebuilds).
+document.querySelectorAll(".wl").forEach(li => {
+  if (Date.now() - new Date(li.dataset.pub) < 3600e3) {
+    li.classList.add("new");
+    li.querySelector(".wmeta").insertAdjacentHTML("afterbegin", '<span class="newb">NEW</span> ');
+  }
+});
+</script>
+{% endif %}
 
 {% if mode == 'all' %}
 <script>

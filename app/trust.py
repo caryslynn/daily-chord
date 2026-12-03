@@ -69,7 +69,9 @@ def assess(story: dict) -> dict:
 
     # Red flags, most important first: (is_serious, sentence)
     flags: list[tuple[bool, str]] = []
-    for s in sources:
+    # Only flag self-interest when the company is the main voice; once independent
+    # outlets confirm the story, a company blog joining in isn't a warning sign.
+    for s in ([] if corroborated else sources):
         kind, company, _ = profile(s)
         if kind == "vendor" and company and company in story["companies"]:
             flags.append((True, f"Heads up: this is {company} talking about {company}, so expect it to lean positive."))

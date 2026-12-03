@@ -21,11 +21,17 @@ log = logging.getLogger("enrich")
 # ----------------------------------------------------------------- rules layer
 _AI = r"(AI|LLMs?|GenAI|chatbots?|agentic|AI agents?|Copilot|ChatGPT|Gemini|Claude|models?)"
 _THREAT = r"(vulnerab\w*|exploit\w*|attack\w*|malicious|malware|leak\w*|exfiltrat\w*|hijack\w*|backdoor\w*|abuse\w*)"
+# Government agencies telling people to act (NSA/CISA directives, post-quantum deadlines...).
+_GOV = r"(NSA|CISA|FBI|NIST|DHS|NCSC|Five Eyes|National Security Agency|White House|Pentagon|DoD|executive order)"
+_URGE = r"(urg\w*|warn\w*|immediate\w*|emergency|directive\w*|mandat\w*|orders?|ordered|advis\w*|deadline\w*|requir\w*|push\w*)"
+_GOV_DIRECTIVE = (rf"\b({_GOV}\W+(\w+\W+){{0,6}}{_URGE}|{_URGE}\W+(\w+\W+){{0,6}}{_GOV}|emergency directive|"
+                  rf"post-quantum|quantum-(safe|resistant)|PQC|national security systems?)\b")
 _RULES = [  # (category, regex) - first match wins, so the most specific/important go first
     ("AI Security", rf"\b(prompt injection|jailbreak\w*|model (theft|poisoning)|data poisoning|AI (security|safety)|"
                     rf"deepfake\w*|{_AI}\W+(\w+\W+){{0,5}}{_THREAT}|{_THREAT}\W+(\w+\W+){{0,5}}{_AI})\b"),
     ("Vulnerability", r"\b(CVE-\d{4}-\d+|vulnerabilit\w*|zero-day|0-day|exploit\w*|patch\w*|RCE|flaw)\b"),
     ("Breach / Attack", r"\b(breach\w*|ransomware|hack(ed|ers?)?|leak\w*|stolen|malware|phishing|APT|botnet|espionage)\b"),
+    ("Policy & Legal", _GOV_DIRECTIVE),
     ("AI & Models", r"\b(AI|LLM|GPT|Gemini|Claude|Llama|model|chatbot|agent\w*)\b"),
     ("Corporate & Leadership", r"\b(scandal\w*|controvers\w*|resign\w*|steps? down|stepping down|ousted|fired|"
                                r"succession|board (fight|seat|member)\w*|activist investor|shareholder revolt|whistleblow\w*|"
@@ -62,6 +68,8 @@ def rules_enrich(a) -> dict:
         score += 1
     if a["kind"] == "advisory":
         score += 1
+    if a["kind"] != "advisory" and re.search(_GOV_DIRECTIVE, text, re.IGNORECASE):
+        score = max(score, 4)  # a government agency telling everyone to act is must-know
     if a["source"] == "CISA KEV":
         score = 5  # actively exploited
     summary = a["summary"] or ""

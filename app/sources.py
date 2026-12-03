@@ -115,6 +115,11 @@ SOURCES: list[Source] = [
     RSSSource("Krebs on Security", "news", "https://krebsonsecurity.com/feed/"),
     RSSSource("Dark Reading", "news", "https://www.darkreading.com/rss.xml"),
     RSSSource("The Register Security", "news", "https://www.theregister.com/security/headlines.atom"),
+    RSSSource("SecurityWeek", "news", "https://www.securityweek.com/feed/"),
+    # Government, defense and cyber-policy desks (NSA/CISA directives, national-security angles)
+    RSSSource("Breaking Defense", "news", "https://breakingdefense.com/feed/"),
+    RSSSource("CyberScoop", "news", "https://cyberscoop.com/feed/"),
+    RSSSource("The Record", "news", "https://therecord.media/feed"),
     # Big players' own blogs
     RSSSource("Microsoft Security Blog", "vendor", "https://www.microsoft.com/en-us/security/blog/feed/"),
     RSSSource("Google Security Blog", "vendor", "https://security.googleblog.com/feeds/posts/default"),

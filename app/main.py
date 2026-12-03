@@ -231,11 +231,20 @@ def last_days(stories: list[dict], days: int) -> list[dict]:
     return [s for s in stories if s["published"] >= cutoff]
 
 
+WIRE_SIZE = 30
+
+
+def pick_wire(stories: list[dict]) -> list[dict]:
+    """The running feed: everything newest-first, minus low-signal chatter."""
+    fresh = [s for s in stories if s["importance"] >= 2]
+    return sorted(fresh, key=lambda s: s["published"], reverse=True)[:WIRE_SIZE]
+
+
 @app.get("/")
 def today(request: Request):
     stories, themes = get_stories()
     return _render(request, "feed.html", "today", stories=pick_brief(stories), themes=themes[:4],
-                   total=len(stories))
+                   total=len(stories), wire=pick_wire(stories))
 
 
 WEEK_SECTIONS = [

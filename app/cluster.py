@@ -19,6 +19,12 @@ MIN_SHARED_RARE = 2
 JACCARD_THRESHOLD = 0.30      # shared weight / combined weight
 OVERLAP_THRESHOLD = 0.50      # shared weight / weight of the shorter article
 WINDOW_HOURS = 72             # only group articles published within 3 days of each other
+# Big breaking stories make their own key words common ("NSA", "quantum" in 20+ headlines),
+# which would hide them from the rare-word test. So a word also counts as distinctive when
+# it's "bursty": most of its uses land within a short span, the signature of one big story.
+BURST_MAX_SHARE = 0.10        # ...as long as it's in at most 10% of articles
+BURST_HOURS = 36              # ...and at least BURST_CONCENTRATION of uses fall within +/- this
+BURST_CONCENTRATION = 0.75
 
 STOPWORDS = set("""
 a an the and or but if of to in on at by for with from into onto about over under after before
@@ -89,6 +95,19 @@ def group_stories(rows) -> list[dict]:
     df = Counter(t for ts in toks for t in ts)
     idf = {t: math.log(n / c) for t, c in df.items()}
     rare_cutoff = math.log(n / max(3, n * 0.02))  # word appears in <2% of articles
+
+    # Bursty words get promoted to "rare" (see BURST_* above).
+    when = defaultdict(list)
+    for i, ts in enumerate(toks):
+        for t in ts:
+            when[t].append(times[i])
+    for t, ts_ in when.items():
+        if idf[t] >= rare_cutoff or len(ts_) > n * BURST_MAX_SHARE or t in THEME_GENERIC:
+            continue
+        mid = sorted(ts_)[len(ts_) // 2]
+        near = sum(abs(x - mid) <= timedelta(hours=BURST_HOURS) for x in ts_)
+        if near / len(ts_) >= BURST_CONCENTRATION:
+            idf[t] = max(idf[t], rare_cutoff)
 
     # Inverted index -> only compare articles sharing at least one rare word.
     index = defaultdict(list)

@@ -277,3 +277,36 @@ h1 { background: none; color: inherit; }
 .hero { background:
   repeating-linear-gradient(180deg, transparent 0 15px, rgba(139,92,246,.07) 15px 16px) right 24px top 22px / 46% 80px no-repeat, #fff; }
 .done p::first-letter { color: var(--pink); }
+
+/* ---------- v6: "Now playing" running feed on Today ---------- */
+.today { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 720px) 340px;
+         gap: 22px; justify-content: center; align-items: start; padding: 0 16px; }
+.today main.brief { order: 1; margin: 0; padding-left: 0; padding-right: 0; }
+.today .wire { order: 2; position: sticky; top: 150px; margin-top: 18px; max-height: calc(100vh - 170px);
+               display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line);
+               border-radius: 16px; overflow: hidden; }
+.wire-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px; border-bottom: 1px solid var(--line);
+             background: linear-gradient(90deg, var(--pink-soft), var(--purple-soft)); }
+.wire-head strong { font-size: 14px; color: var(--purple-ink); }
+.wire-sub { font-size: 11.5px; color: var(--muted); margin-left: auto; }
+.live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 0 0 rgba(242,92,180,.6);
+            animation: pulse 1.8s infinite; }
+@keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(242,92,180,0); } 100% { box-shadow: 0 0 0 0 rgba(242,92,180,0); } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+.wire-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.wl { border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+.wl.i5, .wl.i4 { border-left-color: var(--pink); }
+.wl.new { background: #fff8fc; }
+.wl a { display: block; padding: 9px 12px 9px 11px; text-decoration: none; color: var(--text); }
+.wl a:hover { background: var(--purple-soft); }
+.wmeta { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.wtitle { display: block; font-size: 13.5px; line-height: 1.35; font-weight: 600; }
+.wloud { color: var(--pink-ink); font-style: italic; }
+.newb { display: inline-block; font-size: 9.5px; font-weight: 800; letter-spacing: .5px; color: #fff;
+        background: var(--pink); border-radius: 5px; padding: 1px 5px; }
+.wire-more { display: block; padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--blue-ink); text-decoration: none; }
+@media (max-width: 1000px) {
+  .today { display: block; padding: 0; }
+  .today .wire { position: static; max-height: 300px; margin: 14px 16px 0; }
+  .today main.brief { padding: 18px 16px 40px; margin: 0 auto; }
+}

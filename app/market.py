@@ -17,7 +17,7 @@ from .config import MARKET_BENCHMARK, TICKERS
 from .sources import RSSSource
 
 log = logging.getLogger("market")
-CACHE_SECONDS = 30 * 60
+CACHE_SECONDS = 20 * 60
 URL = "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?range=1mo&interval=1d"
 NEWS_URL = "https://feeds.finance.yahoo.com/rss/2.0/headline?s={ticker}&region=US&lang=en-US"
 
@@ -62,8 +62,14 @@ def _fetch(ticker: str) -> dict | None:
     }
 
 
+def clear_cache() -> None:
+    """Forget cached prices so the next quotes() call fetches fresh ones."""
+    with _lock:
+        _cache.update(at=0.0, data={})
+
+
 def quotes() -> dict[str, dict]:
-    """{company: quote} for public companies + the benchmark, cached for 30 minutes.
+    """{company: quote} for public companies + the benchmark, cached for 20 minutes.
 
     Each quote also carries "headlines": recent market news for that ticker.
     """

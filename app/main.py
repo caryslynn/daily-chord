@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
-from . import store
+from . import market, store
 from .cluster import group_stories, trending_themes
 from .impact import audiences_for, by_audience, market_watch
 from .trust import assess, relevance
@@ -42,12 +42,15 @@ def _fetch(source):
         return source.name, [], e
 
 
-def refresh():
-    """Fetch every source, store new articles, then enrich them."""
+def refresh(everything: bool = False):
+    """Fetch every source, store new articles, then enrich them.
+    everything=True (the refresh button) also re-pulls stock prices right away."""
     if not _refresh_lock.acquire(blocking=False):
         return  # a refresh is already running
     state["running"] = True
     try:
+        if everything:
+            market.clear_cache()
         added, failed = 0, []
         with ThreadPoolExecutor(max_workers=8) as pool:
             for name, articles, err in pool.map(_fetch, SOURCES):
@@ -67,6 +70,8 @@ def refresh():
                 upgraded += 1
 
         pruned = store.prune()
+        if everything:
+            market.quotes()  # warm the price cache so the reloaded page is instant
         state["last_refresh"] = datetime.now(timezone.utc)
         state["last_summary"] = (f"{added} new · {upgraded} AI-summarized · {pruned} pruned"
                                  + (f" · failed: {', '.join(failed)}" if failed else ""))
@@ -295,9 +300,16 @@ def feed(request: Request):
     return _render(request, "feed.html", "all", stories=stories[:400], themes=themes, total=len(stories))
 
 
+@app.get("/api/status")
+def api_status():
+    last = state["last_refresh"]
+    return {"running": state["running"], "last_refresh": last.isoformat() if last else None,
+            "summary": state["last_summary"]}
+
+
 @app.post("/refresh")
 def manual_refresh(request: Request, background: BackgroundTasks):
-    background.add_task(refresh)
+    background.add_task(refresh, True)
     back = request.headers.get("referer", "/")
     return RedirectResponse(back if back.startswith(str(request.base_url)) else "/", status_code=303)
 

@@ -5,7 +5,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "data" / "news.db"
 
-REFRESH_MINUTES = int(os.getenv("TECHNEWS_REFRESH_MINUTES", "15"))
+REFRESH_MINUTES = int(os.getenv("TECHNEWS_REFRESH_MINUTES", "20"))
 MAX_AGE_DAYS = int(os.getenv("TECHNEWS_MAX_AGE_DAYS", "14"))  # older articles get pruned
 
 # --- AI enrichment -----------------------------------------------------------

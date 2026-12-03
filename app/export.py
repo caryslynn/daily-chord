@@ -23,7 +23,7 @@ def _request(path: str) -> Request:
 def build(fetch: bool = True) -> None:
     store.init()
     if fetch:
-        main.refresh()
+        main.refresh(everything=True)
     main.templates.env.globals["static"] = True  # links become week.html etc., hide the refresh button
     try:
         pages = {

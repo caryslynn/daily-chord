@@ -8,7 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cline x1='20' y1='22' x2='20' y2='4' stroke='%233b82f6' stroke-width='2.4'/%3E%3Cellipse cx='15' cy='22' rx='5.5' ry='4' transform='rotate(-20 15 22)' fill='%23f25cb4'/%3E%3Cellipse cx='15' cy='16' rx='5.5' ry='4' transform='rotate(-20 15 16)' fill='%238b5cf6'/%3E%3Cellipse cx='15' cy='10' rx='5.5' ry='4' transform='rotate(-20 15 10)' fill='%233b82f6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="{{ url('css') }}">
 </head>
-<body>
+<body data-static="{{ '1' if static else '' }}" data-built="{{ state.last_refresh.isoformat() if state.last_refresh else '' }}">
 {% set base = {"company": f.company, "category": f.category, "q": f.q, "hot": f.hot, "sort": f.sort} %}
 <header>
   <div class="clock" id="clock" title="Exchange status uses regular trading hours and ignores holidays">
@@ -46,8 +46,11 @@
       </nav>
       <span class="spacer"></span>
       {% block search %}{% endblock %}
-      <button class="btn" onclick="document.getElementById('key').showModal()">ⓘ How ranking works</button>
-      {% if not static %}<form method="post" action="/refresh"><button class="btn" title="Fetch latest news now">↻</button></form>{% endif %}
+      <button class="btn" onclick="document.getElementById('key').showModal()">ⓘ How to read this</button>
+      <div class="refresher">
+        <button class="btn" id="refresh-btn" title="{{ 'Re-download the newest edition of the site' if static else 'Fetch every source, stock prices and themes again now' }}">↻ Refresh</button>
+        <span class="refresh-status" id="refresh-status" aria-live="polite"></span>
+      </div>
     </div>
     {% block subheader %}{% endblock %}
   </div>
@@ -58,16 +61,55 @@
 <footer class="pagefoot">
   <strong>Daily Chord</strong> · composed from {{ n_sources }} sources · Summaries: {{ ai_status }} ·
   {% if state.running %}refreshing…{% elif state.last_refresh %}news updated {{ state.last_refresh.isoformat() | ago }}{% endif %}
-  {% if static %} · re-tuned every 15 minutes{% endif %}
+   · new edition every 20 minutes
 </footer>
 
 <dialog id="key" onclick="if(event.target===this)this.close()">
   <div class="key-body">
     <button class="btn close" onclick="this.closest('dialog').close()">✕</button>
-    <h2>How the chord is composed</h2>
-    <p class="how">Every story gets a volume (importance), a fit (relevance), and a trust check. Here's exactly how.</p>
+    <h2>How to read Daily Chord</h2>
+    <p class="how">A quick tour of everything on the site, then exactly how stories get ranked and checked.</p>
+    <nav class="toc">
+      <a href="#g-tabs">The tabs</a><a href="#g-card">Reading a card</a><a href="#g-page">Around the page</a>
+      <a href="#g-impact">Real-world impact</a><a href="#g-importance">Importance</a><a href="#g-relevance">Relevance</a>
+      <a href="#g-trust">Trust line</a><a href="#g-sources">Our sources</a>
+    </nav>
 
-    <h3>Importance <small>(1–5 dots, our "volume"): how urgent is it?</small></h3>
+    <h3 id="g-tabs">The tabs</h3>
+    <dl class="guide">
+      <dt>Today</dt><dd>The 10 stories worth knowing right now, in a 2-minute read. Picked for importance, freshness and variety (no more than 3 per topic). Next to it, <b>Now playing</b> is the live feed: every new story from all sources, newest first.</dd>
+      <dt>This week</dt><dd>The weekly mix: the top 5 stories, quick stats, and the best 3 in each topic. Built for a weekly recap or presentation.</dd>
+      <dt>Real-world impact</dt><dd>How the news shows up in the stock market, and who each story actually affects.</dd>
+      <dt>All stories</dt><dd>Everything from the last 2 weeks. Search, filter by company or topic, flip on 🔥 Must-know only, and sort by Newest or Top stories. Filtered views keep their link, so you can share them.</dd>
+    </dl>
+
+    <h3 id="g-card">Reading a card</h3>
+    <dl class="guide">
+      <dt><span class="num">1</span> Number</dt><dd>Its rank in today's brief or this week's top 5.</dd>
+      <dt>Colored tags</dt><dd>The first tag is the topic (AI Security, Vulnerability, Policy &amp; Legal…). Outlined tags are watchlist companies mentioned.</dd>
+      <dt><span class="dots-demo"><b>●●●●</b>●</span> Dots</dt><dd>Importance, our "volume", from 1 (background) to 5 (act today). Details below.</dd>
+      <dt>Headline + one line</dt><dd>The headline, then a one-sentence summary (hidden when it would just repeat the headline).</dd>
+      <dt>Trust line</dt><dd>A plain-English gut check: is this confirmed, official, single-source, or worth reading critically, and why.</dd>
+      <dt><span class="multi">◎ 12 articles · 9 sources</span></dt><dd>We merged coverage of the same story from several outlets into one card. More sources usually means more confirmed and more important.</dd>
+      <dt>Tap the card</dt><dd>Opens the full summary, <b>Matters to</b> (who should care), <b>About the source</b> (who wrote it and their angle), and links to every outlet's article.</dd>
+    </dl>
+
+    <h3 id="g-page">Around the page</h3>
+    <dl class="guide">
+      <dt><span class="theme t0">#on-repeat</span></dt><dd><b>On repeat</b> hashtags are words suddenly showing up in headlines from several different outlets, so you can spot a wave before it's obvious. Tap one to see its stories. A <span class="fresh-demo">new</span> marker means it started trending in the last 3 hours, and "faded" lists ones that dropped off.</dd>
+      <dt><span class="newb">NEW</span> / <i class="wloud">Act today</i></dt><dd>In Now playing: <b>NEW</b> means published in the last hour. Must-know and act-today stories are called out in pink.</dd>
+      <dt>World clock</dt><dd>Local time in key tech and market hubs, with whether each stock exchange is open (regular hours, holidays not included).</dd>
+      <dt>↻ Refresh</dt><dd>{% if static %}Loads the newest edition of the site. A fresh edition (all sources, stock prices, hashtags) is built every 20 minutes.{% else %}Re-fetches every source, stock prices and hashtags right now.{% endif %} Pages also refresh on their own every 20 minutes, but wait while you're reading an open card, the search box or this guide.</dd>
+    </dl>
+
+    <h3 id="g-impact">Real-world impact</h3>
+    <dl class="guide">
+      <dt>📈 Market tempo</dt><dd>Stock price and change today, over 5 days and over the last month (the small line chart; hover for daily prices), next to that company's news this week. Prices come from Yahoo Finance and may lag a few minutes.</dd>
+      <dt>Why it's moving</dt><dd>Compares the stock with its peers and the S&amp;P 500: is it <b>just this company</b>, its <b>whole sector</b>, or the <b>whole market</b>? Then it quotes a market headline that matches the direction of the move. Headlines are clues, not proof. Not investment advice.</dd>
+      <dt>🎧 Who's listening</dt><dd>This week's stories grouped by who they affect (security teams, AI builders, IT admins, leadership &amp; legal, investors, everyday users), most important first.</dd>
+    </dl>
+
+    <h3 id="g-importance">Importance <small>(1–5 dots, our "volume"): how urgent is it?</small></h3>
     <table class="scale">
       {% for n, (name, desc) in key.importance.items() %}
       <tr class="i{{ n }}"><td class="sw"><span></span></td><td class="dots">{% for i in range(5) %}{% if i < n %}<b>●</b>{% else %}●{% endif %}{% endfor %}</td>
@@ -83,7 +125,7 @@
       Stories covered by 3 or more outlets get +1.
     </p>
 
-    <h3>Relevance <small>(0–100): how close is it to our focus?</small></h3>
+    <h3 id="g-relevance">Relevance <small>(0–100): how close is it to our focus?</small></h3>
     <ul class="how">
       <li><strong>Our focus in the text:</strong> mentions AI +{{ key.relevance_focus['AI'] }}, mentions security threats +{{ key.relevance_focus['Security'] }}, both together +{{ key.relevance_both }} more, AI-specific threats (prompt injection, malicious agents, deepfakes…) +{{ key.relevance_focus['AI threats'] }}</li>
       <li><strong>Watchlist companies:</strong> +{{ key.relevance_company[0] }} for the first, +{{ key.relevance_company[1] }} for each extra (max {{ key.relevance_company[2] }})</li>
@@ -93,7 +135,7 @@
     </ul>
     <p class="how"><strong>"Top stories"</strong> sorts by importance first, then uses relevance to break ties, so among equally urgent stories the ones closest to our focus come first.</p>
 
-    <h3>The trust line on each card</h3>
+    <h3 id="g-trust">The trust line on each card</h3>
     <ul class="how badges">
       <li><span class="trust strong">✓ Official source</span> Comes straight from CISA, the US government's cyber agency.</li>
       <li><span class="trust strong">✓ Confirmed</span> Two or more outlets reported it on their own. (Hacker News doesn't count, since it just shares links.)</li>
@@ -102,7 +144,7 @@
     </ul>
     <p class="how">{% if ai_on %}Claude also adds a note when it spots one-sided framing or missing context.{% else %}Once Claude is connected, it'll also flag one-sided framing or missing context.{% endif %} These are quick rules of thumb to help you decide what to double-check, not a full fact-check.</p>
 
-    <h3>Who's who: our sources</h3>
+    <h3 id="g-sources">Who's who: our sources</h3>
     <table class="profiles">
       {% for name, (type_, company, note) in key.profiles.items() %}
       <tr><td><strong>{{ name }}</strong></td><td><span class="ptype {{ type_ }}">{{ type_ }}</span></td><td>{{ note }}</td></tr>
@@ -141,6 +183,95 @@ function tickAgo() {
   });
 }
 tickAgo(); setInterval(tickAgo, 60000);
+</script>
+<script>
+// ---- Refresh: the button, and automatic refresh every 20 minutes ----
+(() => {
+  const AUTO_MIN = 20;
+  const isStatic = !!document.body.dataset.static;
+  const built = document.body.dataset.built ? new Date(document.body.dataset.built) : null;
+  const btn = document.getElementById("refresh-btn"), status = document.getElementById("refresh-status");
+  const loadedAt = Date.now();
+  let busy = false;
+
+  const mins = ms => Math.max(0, Math.round(ms / 60000));
+  function showStatus() {
+    if (busy) return;
+    const next = mins(loadedAt + AUTO_MIN * 60000 - Date.now());
+    status.textContent = (built ? `Updated ${mins(Date.now() - built) || "<1"}m ago · ` : "") + `auto-refresh in ${next}m`;
+  }
+
+  // Don't yank the page away while someone is mid-read.
+  const busyReading = () => document.getElementById("key").open
+    || document.querySelector(".card.open")
+    || (document.activeElement && document.activeElement.matches("input, textarea"));
+
+  async function refresh(auto) {
+    if (busy) return;
+    busy = true; btn.disabled = true;
+    try {
+      if (isStatic) {
+        status.textContent = "Getting the newest edition…";
+        await fetch(location.pathname, { cache: "reload" });  // bypass the browser cache
+      } else {
+        status.textContent = auto ? "Refreshing…" : "Fetching every source, stock prices and themes…";
+        const before = (await (await fetch("/api/status")).json()).last_refresh;
+        if (!auto) await fetch("/refresh", { method: "POST" });
+        for (let i = 0; !auto && i < 90; i++) {  // wait up to ~3 minutes for the server to finish
+          await new Promise(r => setTimeout(r, 2000));
+          const st = await (await fetch("/api/status")).json();
+          if (!st.running && st.last_refresh !== before) break;
+        }
+      }
+    } catch (e) { /* offline or server hiccup: just reload */ }
+    location.reload();
+  }
+
+  btn.addEventListener("click", () => refresh(false));
+  setInterval(() => {
+    showStatus();
+    if (Date.now() - loadedAt >= AUTO_MIN * 60000 && !document.hidden && !busyReading()) refresh(true);
+  }, 30000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && Date.now() - loadedAt >= AUTO_MIN * 60000 && !busyReading()) refresh(true);
+  });
+  showStatus();
+})();
+
+// ---- On repeat: mark hashtags that started (or stopped) trending in the last 3 hours ----
+(() => {
+  const chips = [...document.querySelectorAll("a.theme")];
+  if (!chips.length) return;
+  const HOLD = 3 * 3600e3, now = Date.now();
+  const term = a => a.getAttribute("href").split("q=")[1];
+  const label = t => "#" + decodeURIComponent(t.replace(/\+/g, " "));
+  const key = "dc-themes2:" + (location.pathname.split("/").pop() || "index");
+  let mem = null;
+  try { mem = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) {}
+  const firstVisit = !mem;
+  mem = mem || { seen: {}, gone: {} };   // seen: term -> when it first appeared (0 = already there on first visit)
+  const current = chips.map(term);
+  for (const t of current) {
+    if (!(t in mem.seen)) mem.seen[t] = firstVisit ? 0 : now;
+    delete mem.gone[t];
+  }
+  for (const t of Object.keys(mem.seen)) {
+    if (!current.includes(t)) { mem.gone[t] = mem.gone[t] || now; delete mem.seen[t]; }
+  }
+  for (const t of Object.keys(mem.gone)) if (now - mem.gone[t] > HOLD) delete mem.gone[t];
+  localStorage.setItem(key, JSON.stringify(mem));
+
+  const fresh = chips.filter(a => now - mem.seen[term(a)] < HOLD);
+  fresh.forEach(a => { a.classList.add("fresh"); a.title = "Started trending in the last 3 hours. " + a.title; });
+  const faded = Object.keys(mem.gone).map(label);
+  if (fresh.length || faded.length) {
+    const note = document.createElement("span");
+    note.className = "theme-change";
+    note.textContent = [fresh.length ? `${fresh.length} new` : "", faded.length ? `faded: ${faded.join(", ")}` : ""]
+      .filter(Boolean).join(" · ");
+    chips[chips.length - 1].after(note);
+  }
+})();
 </script>
 <script>if (location.hash === '#key') document.getElementById('key').showModal();</script>
 </body>

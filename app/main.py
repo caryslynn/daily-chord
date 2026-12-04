@@ -266,7 +266,7 @@ def _render(request, template, mode, **ctx):
     return templates.TemplateResponse(request, template, {
         "mode": mode, "companies": store.company_counts(), "categories": CATEGORIES,
         "ai_status": claude.status, "ai_on": claude.enabled, "state": state, "n_sources": len(SOURCES),
-        "sorts": {k: v[0] for k, v in SORTS.items()}, "key": RANKING_KEY, "audience_info": config.AUDIENCES,
+        "sorts": {k: v[0] for k, v in SORTS.items()}, "relay": config.REFRESH_RELAY_URL, "key": RANKING_KEY, "audience_info": config.AUDIENCES,
         **ctx,
     })
 

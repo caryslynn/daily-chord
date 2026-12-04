@@ -7,7 +7,10 @@ DB_PATH = BASE_DIR / "data" / "news.db"
 
 REFRESH_MINUTES = int(os.getenv("TECHNEWS_REFRESH_MINUTES", "20"))
 MAX_AGE_DAYS = int(os.getenv("TECHNEWS_MAX_AGE_DAYS", "14"))  # older articles get pruned
-RESEARCH_MAX_AGE_DAYS = 30  # research labs post less often, so the Cyber research tab looks back further
+RESEARCH_MAX_AGE_DAYS = 30
+# Public website only: address of the refresh relay (worker/) that lets the Refresh button start
+# a full rescan. Set as a GitHub Actions variable; empty means "just check for a newer edition".
+REFRESH_RELAY_URL = os.getenv("REFRESH_RELAY_URL", "").rstrip("/")  # research labs post less often, so the Cyber research tab looks back further
 
 # --- AI enrichment -----------------------------------------------------------
 # "auto" = use Claude if credentials are found, otherwise fall back to rules.

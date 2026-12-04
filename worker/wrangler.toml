@@ -1,0 +1,12 @@
+# Daily Chord "Refresh" relay: lets the public website's Refresh button start a rebuild.
+# Deploy:  npx wrangler deploy        Secret:  npx wrangler secret put GITHUB_TOKEN
+name = "daily-chord-refresh"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+REPO = "caryslynn/daily-chord"
+WORKFLOW = "pages.yml"
+BRANCH = "main"
+ALLOWED_ORIGIN = "https://caryslynn.github.io"
+MIN_GAP_SECONDS = "180"   # at most one rescan every 3 minutes, however many people click

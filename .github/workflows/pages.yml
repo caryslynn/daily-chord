@@ -47,6 +47,7 @@ jobs:
       - name: Fetch news and build the site
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          REFRESH_RELAY_URL: ${{ vars.REFRESH_RELAY_URL }}   # the Refresh button's relay (worker/)
         run: |
           [ -z "$ANTHROPIC_API_KEY" ] && unset ANTHROPIC_API_KEY   # no key yet: use keyword rules
           python -m app.export

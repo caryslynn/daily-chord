@@ -21,7 +21,7 @@ try {
 } catch (e) {}
 </script>{% endif %}
 </head>
-<body data-static="{{ '1' if static else '' }}" data-built="{{ state.last_refresh.isoformat() if state.last_refresh else '' }}">
+<body data-static="{{ '1' if static else '' }}" data-relay="{{ relay if static else '' }}" data-built="{{ state.last_refresh.isoformat() if state.last_refresh else '' }}">
 {% set base = {"company": f.company, "category": f.category, "q": f.q, "hot": f.hot, "sort": f.sort} %}
 <header>
   <div class="clock" id="clock" title="Exchange status uses regular trading hours and ignores holidays">
@@ -65,7 +65,7 @@ try {
       <button class="btn theme-toggle" id="theme-toggle" type="button" aria-label="Switch between light and dark mode"></button>
       <button class="btn" onclick="document.getElementById('key').showModal()">ⓘ How to read this</button>
       <div class="refresher">
-        <button class="btn" id="refresh-btn" title="{{ 'Check for a newer edition of the site' if static else 'Fetch every source, stock prices and themes again now' }}"><span class="ricon">↻</span> <span class="rlabel">Refresh</span> <span class="rcount"></span></button>
+        <button class="btn" id="refresh-btn" title="{{ 'Check for a newer edition of the site' if static and not relay else 'Rescan every source, stock prices and research now' }}"><span class="ricon">↻</span> <span class="rlabel">Refresh</span> <span class="rcount"></span></button>
         <span class="refresh-status" id="refresh-status" aria-live="polite"></span>
       </div>
     </div>
@@ -131,7 +131,7 @@ try {
       <dt><span class="newb">NEW</span> / <i class="wloud">Act today</i></dt><dd>In Now playing: <b>NEW</b> means published in the last hour. Must-know and act-today stories are called out in pink.</dd>
       <dt>World clock</dt><dd>Local time in key tech and market hubs, with whether each stock exchange is open (regular hours, holidays not included).</dd>
       <dt>🌙 / ☀️</dt><dd>Switches between light and dark mode. Your choice is remembered on this device; until you pick, it follows your device's setting.</dd>
-      <dt>↻ Refresh</dt><dd>{% if static %}Loads the newest edition of the site. A fresh edition (all sources, stock prices, hashtags) is built every 20 minutes.{% else %}Re-fetches every source, stock prices and hashtags right now.{% endif %} All your open tabs stay in sync: they check for new editions every couple of minutes and update together, but wait while you're reading an open card, the search box or this guide.</dd>
+      <dt>↻ Refresh</dt><dd>{% if static and not relay %}Loads the newest edition of the site. A fresh edition (all sources, stock prices, hashtags) is built every 20 minutes.{% else %}Rescans every source, stock prices, research and hashtags right now (about 2 minutes on the website), then restarts the 20-minute countdown.{% endif %} All your open tabs stay in sync: they check for new editions every couple of minutes and update together, but wait while you're reading an open card, the search box or this guide.</dd>
     </dl>
 
     <h3 id="g-impact">Real-world impact</h3>
@@ -293,6 +293,19 @@ tickAgo(); setInterval(tickAgo, 60000);
           const st = await (await fetch("/api/status", { cache: "no-store" })).json();
           if (!st.running && st.last_refresh !== before) { announce(st.last_refresh); return reloadFresh(); }
         }
+      } else if (document.body.dataset.relay) {  // website: ask the relay to start a full rescan
+        const relay = document.body.dataset.relay;
+        const r = await (await fetch(relay + "/refresh", { method: "POST" })).json();
+        if (r.error) throw new Error(r.error);
+        const t0 = Date.now();
+        for (let i = 0; i < 48; i++) {  // a rescan + publish takes ~2 minutes; wait up to 8
+          const secs = Math.round((Date.now() - t0) / 1000);
+          flash(`Rescanning all news, stocks and research… ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} (about 2 min)`, 60000);
+          count.textContent = "rescanning";
+          await new Promise(res => setTimeout(res, 10000));
+          if (await check()) return;  // new edition is live: every open tab reloads, countdown restarts at 20
+        }
+        flash("The rescan is taking longer than usual. The new edition will load by itself when it's ready.", 20000);
       } else if (await check()) { return; }
       else flash("You're up to date (built " + ago(built) + "). " + (nextEdition() - Date.now() > 60000
               ? "Next edition in about " + fmt(nextEdition() - Date.now()) + "." : "Next edition is being built now."), 12000);

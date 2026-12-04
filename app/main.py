@@ -3,6 +3,7 @@
 Run:  .venv/bin/uvicorn app.main:app --reload     then open http://localhost:8000
 """
 import asyncio
+import hashlib
 import logging
 import re
 import threading
@@ -129,7 +130,13 @@ PAGES = {"start": ("/", "index.html"), "today": ("/today", "today.html"), "week"
 
 
 def url(name: str) -> str:
-    return PAGES[name][1 if templates.env.globals.get("static") else 0]
+    link = PAGES[name][1 if templates.env.globals.get("static") else 0]
+    if name == "css":
+        # Version stamp from the stylesheet's contents: when it changes, browsers fetch the new one
+        # instead of reusing a cached copy (GitHub Pages tells browsers to cache files for 10 minutes).
+        css = (BASE_DIR / "static" / "style.css").read_bytes()
+        link += "?v=" + hashlib.sha1(css).hexdigest()[:10]
+    return link
 
 
 templates.env.filters["ago"] = ago_markup

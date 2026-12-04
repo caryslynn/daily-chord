@@ -131,7 +131,7 @@ try {
       <dt><span class="newb">NEW</span> / <i class="wloud">Act today</i></dt><dd>In Now playing: <b>NEW</b> means published in the last hour. Must-know and act-today stories are called out in pink.</dd>
       <dt>World clock</dt><dd>Local time in key tech and market hubs, with whether each stock exchange is open (regular hours, holidays not included).</dd>
       <dt>🌙 / ☀️</dt><dd>Switches between light and dark mode. Your choice is remembered on this device; until you pick, it follows your device's setting.</dd>
-      <dt>↻ Refresh</dt><dd>{% if static %}Loads the newest edition of the site. A fresh edition (all sources, stock prices, hashtags) is built every 20 minutes.{% else %}Re-fetches every source, stock prices and hashtags right now.{% endif %} Pages also refresh on their own every 20 minutes, but wait while you're reading an open card, the search box or this guide.</dd>
+      <dt>↻ Refresh</dt><dd>{% if static %}Loads the newest edition of the site. A fresh edition (all sources, stock prices, hashtags) is built every 20 minutes.{% else %}Re-fetches every source, stock prices and hashtags right now.{% endif %} All your open tabs stay in sync: they check for new editions every couple of minutes and update together, but wait while you're reading an open card, the search box or this guide.</dd>
     </dl>
 
     <h3 id="g-impact">Real-world impact</h3>
@@ -231,68 +231,91 @@ tickAgo(); setInterval(tickAgo, 60000);
 })();
 </script>
 <script>
-// ---- Refresh: the button, plus an automatic refresh with a live countdown ----
+// ---- Refresh: shared across all open tabs ----
+// Every tab follows the same schedule: the countdown runs to the next expected edition
+// (built time + 20 minutes), each tab quietly checks for a new edition every 2 minutes, and
+// whichever tab finds one first tells the others, so all tabs update together.
 (() => {
-  const AUTO_MS = 20 * 60000;
+  const EDITION_MS = 20 * 60000, CHECK_MS = 2 * 60000;
   const isStatic = !!document.body.dataset.static;
   const built = document.body.dataset.built || "";
   const btn = document.getElementById("refresh-btn"), status = document.getElementById("refresh-status");
   const label = btn.querySelector(".rlabel"), count = btn.querySelector(".rcount");
-  let due = Date.now() + AUTO_MS, busy = false, flashUntil = 0;
+  let busy = false, flashUntil = 0, pending = false, lastCheck = 0;
 
   const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? Math.ceil(s / 60) + " min" : s + "s"; };
   const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : Math.round(m / 60) + "h ago"; };
+  const flash = (msg, ms = 6000) => { status.textContent = msg; flashUntil = Date.now() + ms; };
+  const busyReading = () => document.getElementById("key").open || document.querySelector(".card.open")
+    || (document.activeElement && document.activeElement.matches("input, textarea"));
+  const nextEdition = () => (built ? new Date(built).getTime() : Date.now()) + EDITION_MS;
+
+  // --- talking to the other tabs ---
+  const channel = "BroadcastChannel" in window ? new BroadcastChannel("daily-chord") : null;
+  const announce = latest => {
+    try { localStorage.setItem("dc-latest-built", latest); } catch (e) {}
+    if (channel) channel.postMessage({ latest });
+  };
+  const heard = latest => { if (latest && latest > built) newerAvailable(); };
+  if (channel) channel.onmessage = e => heard(e.data && e.data.latest);
+  window.addEventListener("storage", e => { if (e.key === "dc-latest-built") heard(e.newValue); });
+  // A tab opened on a newer edition than this one? Catch up right away.
+  try { heard(localStorage.getItem("dc-latest-built")); } catch (e) {}
+  if (built) { try { if (!(localStorage.getItem("dc-latest-built") > built)) localStorage.setItem("dc-latest-built", built); } catch (e) {} }
+
+  const reloadFresh = async () => { try { await fetch(location.href, { cache: "reload" }); } catch (e) {} location.reload(); };
+  function newerAvailable() {
+    pending = true;
+    if (!busyReading() && !document.hidden) { flash("New edition found, loading…", 60000); reloadFresh(); }
+    else flash("Newer news is ready. It'll load when you're done reading, or tap Refresh.", 3600000);
+  }
+
+  async function latestBuilt() {
+    if (isStatic) return (await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json()).built || "";
+    return (await (await fetch("/api/status", { cache: "no-store" })).json()).last_refresh || "";
+  }
+  async function check() {
+    lastCheck = Date.now();
+    try { const latest = await latestBuilt(); if (latest && latest > built) { announce(latest); newerAvailable(); return true; } }
+    catch (e) { /* offline: try again next time */ }
+    return false;
+  }
+
+  async function manualRefresh() {
+    busy = true; btn.disabled = true; btn.classList.add("spinning"); label.textContent = "Refreshing"; count.textContent = "…";
+    try {
+      if (!isStatic) {  // the live app can fetch everything right now
+        flash("Fetching all sources, stock prices and themes…", 600000);
+        const before = await latestBuilt();
+        await fetch("/refresh", { method: "POST", redirect: "manual" });
+        for (let i = 0; i < 90; i++) {
+          await new Promise(r => setTimeout(r, 2000));
+          const st = await (await fetch("/api/status", { cache: "no-store" })).json();
+          if (!st.running && st.last_refresh !== before) { announce(st.last_refresh); return reloadFresh(); }
+        }
+      } else if (await check()) { return; }
+      else flash("You're up to date (built " + ago(built) + "). " + (nextEdition() - Date.now() > 60000
+              ? "Next edition in about " + fmt(nextEdition() - Date.now()) + "." : "Next edition is being built now."), 12000);
+    } catch (e) { flash("Couldn't check for updates (offline?). Will try again."); }
+    busy = false; btn.disabled = false; btn.classList.remove("spinning"); label.textContent = "Refresh"; tick();
+  }
+
   function tick() {
-    if (!busy) count.textContent = "auto in " + fmt(due - Date.now());
+    const left = nextEdition() - Date.now();
+    if (!busy) count.textContent = pending ? "new!" : left > 0 ? "next in " + fmt(left) : "any moment";
     if (Date.now() > flashUntil) {
-      // Editions normally arrive every 20 minutes. If this one is over an hour old, say so plainly
-      // instead of letting a ticking "Updated..." label suggest the news is current.
       const stale = built && Date.now() - new Date(built) > 60 * 60000;
       status.textContent = !built ? "" : stale ? "⚠ This news is from " + ago(built) + ". New editions are delayed; we're on it." : "Updated " + ago(built);
       status.classList.toggle("stale", !!stale);
     }
-    if (!busy && Date.now() >= due && !document.hidden && !busyReading()) refresh(true);
-  }
-  const flash = (msg, ms = 6000) => { status.textContent = msg; flashUntil = Date.now() + ms; };
-  const busyReading = () => document.getElementById("key").open || document.querySelector(".card.open")
-    || (document.activeElement && document.activeElement.matches("input, textarea"));
-  const reloadFresh = async () => { try { await fetch(location.href, { cache: "reload" }); } catch (e) {} location.reload(); };
-
-  async function refresh(auto) {
-    busy = true; btn.disabled = true; btn.classList.add("spinning");
-    label.textContent = "Refreshing"; count.textContent = "…";
-    try {
-      if (isStatic) {
-        // The website is rebuilt on a schedule; only reload if a newer edition exists.
-        const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
-        if (v.built && v.built !== built) { flash("New edition found, loading…"); return reloadFresh(); }
-        const nextIn = new Date(built).getTime() + 20 * 60000 - Date.now();
-        flash("You're up to date (built " + ago(built) + "). " +
-              (nextIn > 60000 ? "Next edition in about " + fmt(nextIn) + "." : "Next edition is being built now, check again in a few minutes."), 12000);
-      } else {
-        flash(auto ? "Checking for news…" : "Fetching all sources, stock prices and themes…", 600000);
-        const before = (await (await fetch("/api/status")).json()).last_refresh;
-        if (!auto) {
-          await fetch("/refresh", { method: "POST", redirect: "manual" });
-          for (let i = 0; i < 90; i++) {  // wait up to ~3 minutes for the server to finish
-            await new Promise(r => setTimeout(r, 2000));
-            const st = await (await fetch("/api/status")).json();
-            if (!st.running && st.last_refresh !== before) break;
-          }
-        }
-        if (auto && before === built) { flash("You're up to date."); }
-        else return reloadFresh();
-      }
-    } catch (e) {
-      flash("Couldn't check for updates (offline?). Will try again.");
-    }
-    busy = false; btn.disabled = false; btn.classList.remove("spinning"); label.textContent = "Refresh";
-    due = Date.now() + AUTO_MS;  // clicking (or an auto check) restarts the 20-minute countdown
-    tick();
+    if (pending && !busy && !busyReading() && !document.hidden) { newerAvailable(); return; }
+    // Check every 2 minutes, and every 30 seconds once the next edition is due.
+    const every = left > 0 ? CHECK_MS : 30000;
+    if (!busy && !document.hidden && Date.now() - lastCheck >= every) check();
   }
 
-  btn.addEventListener("click", () => refresh(false));
-  document.addEventListener("visibilitychange", tick);
+  btn.addEventListener("click", manualRefresh);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { lastCheck = 0; tick(); } });
   setInterval(tick, 1000);
   tick();
 })();

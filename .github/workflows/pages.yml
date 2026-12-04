@@ -65,9 +65,12 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # A newer edition replaces an older one that's still publishing (or stuck waiting on GitHub),
+    # so one stuck deploy can never hold up everything behind it.
     concurrency:
       group: pages-deploy
-      cancel-in-progress: false
+      cancel-in-progress: true
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -78,7 +81,7 @@ jobs:
   # Keeps the 20-minute loop going: wait until 20 minutes after this run started, then start the
   # next run, unless a newer run already exists (e.g. from a push), which carries the loop instead.
   next-edition:
-    needs: [build, deploy]
+    needs: build   # not deploy: a stuck publish must not stop the loop
     if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -94,6 +97,13 @@ jobs:
           elapsed=$(( $(date +%s) - $(date -d "$started" +%s) ))
           wait=$(( 1200 - elapsed )); [ $wait -gt 0 ] || wait=0
           echo "Run started $started, waiting ${wait}s"; sleep $wait
+      - name: Clear out runs stuck for over 30 minutes
+        run: |
+          cutoff=$(date -u -d "30 minutes ago" +%Y-%m-%dT%H:%M:%SZ)
+          for id in $(gh run list --workflow pages.yml --limit 20 --json databaseId,status,createdAt \
+              -q ".[] | select(.status != \"completed\" and .databaseId != ${{ github.run_id }} and .createdAt < \"$cutoff\") | .databaseId"); do
+            echo "Cancelling stuck run $id"; gh run cancel "$id" || true
+          done
       - name: Start the next run (unless a newer one exists)
         run: |
           newer=$(gh run list --workflow pages.yml --limit 20 --json databaseId,status \

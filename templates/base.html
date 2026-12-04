@@ -222,7 +222,13 @@ tickAgo(); setInterval(tickAgo, 60000);
   const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : Math.round(m / 60) + "h ago"; };
   function tick() {
     if (!busy) count.textContent = "auto in " + fmt(due - Date.now());
-    if (Date.now() > flashUntil) status.textContent = built ? "Updated " + ago(built) : "";
+    if (Date.now() > flashUntil) {
+      // Editions normally arrive every 20 minutes. If this one is over an hour old, say so plainly
+      // instead of letting a ticking "Updated..." label suggest the news is current.
+      const stale = built && Date.now() - new Date(built) > 60 * 60000;
+      status.textContent = !built ? "" : stale ? "⚠ This news is from " + ago(built) + ". New editions are delayed; we're on it." : "Updated " + ago(built);
+      status.classList.toggle("stale", !!stale);
+    }
     if (!busy && Date.now() >= due && !document.hidden && !busyReading()) refresh(true);
   }
   const flash = (msg, ms = 6000) => { status.textContent = msg; flashUntil = Date.now() + ms; };

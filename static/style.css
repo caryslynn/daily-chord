@@ -533,3 +533,4 @@ details.angle:hover { border-color: #d9d2ee; }
 .dfresh a { color: var(--pink-ink); font-weight: 700; text-decoration: none; }
 .bars .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; min-width: 3px; }
 .bars .track i.r { background: var(--pink); } .bars .track i.n { background: var(--blue); }
+.refresh-status.stale { color: var(--pink-ink); font-weight: 700; }

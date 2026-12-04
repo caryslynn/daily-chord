@@ -213,9 +213,11 @@ def pick_brief(stories: list[dict]) -> list[dict]:
         pool = [s for s in stories if s["published"] >= cutoff and s["importance"] >= 3]
         if len(pool) >= BRIEF_SIZE:
             break
-    pool.sort(key=lambda s: (s["importance"], s["relevance"], s["published"]), reverse=True)
+    # Political stories rank a notch lower, so factual tech news leads and politics never tops the brief.
+    pool.sort(key=lambda s: (s["importance"] - is_political(s), s["relevance"], s["published"]), reverse=True)
     breaking = find_breaking(stories)
     pool = breaking + [s for s in pool if s not in breaking]  # breaking news always leads
+    pool = cap_political(pool)  # a couple of political stories at most
     picked, per_topic, advisories = [], Counter(), 0
     for s in pool:
         if per_topic[s["category"]] >= BRIEF_MAX_PER_TOPIC:
@@ -269,11 +271,59 @@ def last_days(stories: list[dict], days: int) -> list[dict]:
 
 WIRE_SIZE = 30
 
+# Now playing stays on tech. A story must look like tech (a tech/security/AI topic, a tech word,
+# or a watchlist company) AND not be one of the off-topic formats mainstream "tech" sections carry.
+TECH_TOPICS = {"AI Security", "Vulnerability", "Breach / Attack", "Outage", "AI & Models"}
+TECH_RX = re.compile(
+    r"\b(AI|A\.I\.|software|apps?|cyber\w*|hack\w*|data|chips?|chipmakers?|semiconductor\w*|cloud|internet|online|"
+    r"encrypt\w*|cryptograph\w*|startups?|smartphones?|iPhone|iOS|Android|Windows|Linux|macOS|robot\w*|quantum|GPUs?|"
+    r"data cent\w*|privacy|algorithm\w*|platforms?|browsers?|computing|computers?|tech\w*|devices?|networks?|5G|"
+    r"satellites?|code|coding|developers?|open[- ]source|vulnerab\w*|malware|ransomware|breach\w*|outages?|LLMs?|"
+    r"models?|chatbots?|agents?|silicon|digital|social media|deepfakes?|passwords?|scams?|phishing|spyware)\b", re.I)
+OFFTOPIC_RX = re.compile(
+    r"(\bgame awards\b|\btrailers?\b|\bfilms?\b|\bmovies?\b|\bactors?\b|\bactress\b|\bcelebrit\w*|\bbox office\b|"
+    r"\balbum\b|\bconcert\b|\bNFL\b|\bNBA\b|\belection\b|\bdonations?\b|\bFEC\b|\bcampaign finance\b|"
+    r"\bmissiles?\b|\bICBMs?\b|\bwarships?\b|\bfighter jets?\b|\brocket report\b|\bsubmarines?\b(?! cables?)|\bhelicopters?\b|\bMH-\d+|"
+    r"\baircraft carriers?\b|\bartillery\b|\bmunitions?\b|\bsound off\b|\bop-ed\b|"
+    r"\d+\s?(%|percent) off\b|\bdeals?\b|\bdiscount\w*|\bon sale\b|\bsale\b|\bbuy two\b|\bgift guide\b|\bblack friday\b|"
+    r"\bcyber monday\b|\brecipes?\b|\bhoroscopes?\b|\bwordle\b|\bcrossword\b)", re.I)
+
+
+# Politics: tech stories often have a political angle. Keep the feed factual by allowing only the
+# few most important political stories (they can matter), not a stream of them.
+POLITICAL_RX = re.compile(
+    r"\b(Trump|Biden|Harris|Vance|White House|Congress\w*|Senat\w*|lawmakers?|bipartisan|partisan|GOP|"
+    r"Republicans?|Democrats?|Capitol Hill|hearing|testimony|testif\w*|subpoena\w*|election|campaign|"
+    r"administration|governor|Hassett|Lutnick|Musk's politic\w*|culture war)\b", re.I)
+MAX_POLITICAL = 2
+
+
+def is_political(s: dict) -> bool:
+    return bool(POLITICAL_RX.search(" ".join(a["title"] for a in s["members"])))
+
+
+def cap_political(stories: list[dict], limit: int = MAX_POLITICAL) -> list[dict]:
+    """Keep order, but only the `limit` most important political stories."""
+    political = [s for s in stories if is_political(s)]
+    keep = {id(s) for s in sorted(political, key=lambda s: (s["importance"], len(s["sources"]), s["published"]),
+                                  reverse=True)[:limit]}
+    return [s for s in stories if not is_political(s) or id(s) in keep]
+
+
+def is_tech(s: dict) -> bool:
+    if OFFTOPIC_RX.search(s["title"]):
+        return False
+    text = " ".join(f"{a['title']} {(a.get('summary') or '')[:300]}" for a in s["members"])
+    return s["category"] in TECH_TOPICS or bool(s["companies"]) or bool(TECH_RX.search(text))
+
 
 def pick_wire(stories: list[dict]) -> list[dict]:
-    """The running feed: everything newest-first, minus low-signal chatter."""
-    fresh = [s for s in stories if s["importance"] >= 2]
-    return sorted(fresh, key=lambda s: s["published"], reverse=True)[:WIRE_SIZE]
+    """The running feed: newest tech stories first, minus low-signal chatter and off-topic items."""
+    fresh = [s for s in stories if s["importance"] >= 2 and is_tech(s)]
+    recent = sorted(fresh, key=lambda s: s["published"], reverse=True)
+    window = recent[:WIRE_SIZE]  # pick the political stories worth keeping from what's current
+    keep = {id(s) for s in cap_political(window) if is_political(s)}
+    return [s for s in recent if not is_political(s) or id(s) in keep][:WIRE_SIZE]
 
 
 @app.get("/")

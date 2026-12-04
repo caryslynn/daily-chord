@@ -6,6 +6,12 @@
 {% if static %}<meta name="robots" content="noindex, nofollow">{% endif %}
 <title>Daily Chord · {% block title %}Tech & security, in harmony{% endblock %}</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cline x1='20' y1='22' x2='20' y2='4' stroke='%233b82f6' stroke-width='2.4'/%3E%3Cellipse cx='15' cy='22' rx='5.5' ry='4' transform='rotate(-20 15 22)' fill='%23f25cb4'/%3E%3Cellipse cx='15' cy='16' rx='5.5' ry='4' transform='rotate(-20 15 16)' fill='%238b5cf6'/%3E%3Cellipse cx='15' cy='10' rx='5.5' ry='4' transform='rotate(-20 15 10)' fill='%233b82f6'/%3E%3C/svg%3E">
+<script>
+// Apply the saved theme before anything paints (no white flash). Default: follow the device setting.
+(() => { let t = null; try { t = localStorage.getItem("dc-theme"); } catch (e) {}
+  if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  document.documentElement.dataset.theme = t; })();
+</script>
 <link rel="stylesheet" href="{{ url('css') }}">
 {% if mode == 'start' %}<script>
 // Returning visitors who chose "skip" go straight to Today, unless they clicked "Start here" from inside the site.
@@ -56,6 +62,7 @@ try {
       </nav>
       <span class="spacer"></span>
       {% block search %}{% endblock %}
+      <button class="btn theme-toggle" id="theme-toggle" type="button" aria-label="Switch between light and dark mode"></button>
       <button class="btn" onclick="document.getElementById('key').showModal()">ⓘ How to read this</button>
       <div class="refresher">
         <button class="btn" id="refresh-btn" title="{{ 'Check for a newer edition of the site' if static else 'Fetch every source, stock prices and themes again now' }}"><span class="ricon">↻</span> <span class="rlabel">Refresh</span> <span class="rcount"></span></button>
@@ -123,6 +130,7 @@ try {
       <dt><span class="theme t0">#on-repeat</span></dt><dd><b>On repeat</b> hashtags are words suddenly showing up in headlines from several different outlets, so you can spot a wave before it's obvious. Tap one to see its stories. A <span class="fresh-demo">new</span> marker means it started trending in the last 3 hours, and "faded" lists ones that dropped off.</dd>
       <dt><span class="newb">NEW</span> / <i class="wloud">Act today</i></dt><dd>In Now playing: <b>NEW</b> means published in the last hour. Must-know and act-today stories are called out in pink.</dd>
       <dt>World clock</dt><dd>Local time in key tech and market hubs, with whether each stock exchange is open (regular hours, holidays not included).</dd>
+      <dt>🌙 / ☀️</dt><dd>Switches between light and dark mode. Your choice is remembered on this device; until you pick, it follows your device's setting.</dd>
       <dt>↻ Refresh</dt><dd>{% if static %}Loads the newest edition of the site. A fresh edition (all sources, stock prices, hashtags) is built every 20 minutes.{% else %}Re-fetches every source, stock prices and hashtags right now.{% endif %} Pages also refresh on their own every 20 minutes, but wait while you're reading an open card, the search box or this guide.</dd>
     </dl>
 
@@ -207,6 +215,20 @@ function tickAgo() {
   });
 }
 tickAgo(); setInterval(tickAgo, 60000);
+</script>
+<script>
+// ---- Light / dark mode toggle (remembered per browser) ----
+(() => {
+  const btn = document.getElementById("theme-toggle"), root = document.documentElement;
+  const show = () => { const dark = root.dataset.theme === "dark"; btn.textContent = dark ? "☀️" : "🌙";
+                       btn.title = dark ? "Switch to light mode" : "Switch to dark mode"; };
+  btn.addEventListener("click", () => {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("dc-theme", root.dataset.theme); } catch (e) {}
+    show();
+  });
+  show();
+})();
 </script>
 <script>
 // ---- Refresh: the button, plus an automatic refresh with a live countdown ----

@@ -37,7 +37,7 @@ _RULES = [  # (category, regex) - first match wins, so the most specific/importa
     ("Vulnerability", r"\b(CVE-\d{4}-\d+|vulnerabilit\w*|zero-day|0-day|exploit\w*|patch\w*|RCE|flaw)\b"),
     ("Breach / Attack", r"\b(breach\w*|ransomware|hack(ed|ers?)?|leak\w*|stolen|malware|phishing|APT|botnet|espionage)\b"),
     ("Policy & Legal", _GOV_DIRECTIVE),
-    ("AI & Models", r"\b(AI|LLM|GPT|Gemini|Claude|Llama|model|chatbot|agent\w*)\b"),
+    ("AI & Models", r"\b(AI|LLMs?|GPT|Gemini|Claude|Llama|AI models?|language models?|chatbots?|AI agents?|agentic)\b"),
     ("Corporate & Leadership", r"\b(scandal\w*|controvers\w*|resign\w*|steps? down|stepping down|ousted|fired|"
                                r"succession|board (fight|seat|member)\w*|activist investor|shareholder revolt|whistleblow\w*|"
                                r"layoffs?|laid off|walkout|labor union\w*|unioniz\w*|tears into|under fire|apologi\w*|internal memo|"

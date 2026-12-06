@@ -286,10 +286,10 @@ TECH_RX = re.compile(
     r"encrypt\w*|cryptograph\w*|startups?|smartphones?|iPhone|iOS|Android|Windows|Linux|macOS|robot\w*|quantum|GPUs?|"
     r"data cent\w*|privacy|algorithm\w*|platforms?|browsers?|computing|computers?|tech\w*|devices?|networks?|5G|"
     r"satellites?|code|coding|developers?|open[- ]source|vulnerab\w*|malware|ransomware|breach\w*|outages?|LLMs?|"
-    r"models?|chatbots?|agents?|silicon|digital|social media|deepfakes?|passwords?|scams?|phishing|spyware)\b", re.I)
+    r"AI models?|chatbots?|AI agents?|agentic|silicon|digital|social media|deepfakes?|passwords?|scams?|phishing|spyware)\b", re.I)
 OFFTOPIC_RX = re.compile(
     r"(\bgame awards\b|\btrailers?\b|\bfilms?\b|\bmovies?\b|\bactors?\b|\bactress\b|\bcelebrit\w*|\bbox office\b|"
-    r"\balbum\b|\bconcert\b|\bNFL\b|\bNBA\b|\belection\b|\bdonations?\b|\bFEC\b|\bcampaign finance\b|"
+    r"\balbum\b|\bconcert\b|\belection\b|\bdonations?\b|\bFEC\b|\bcampaign finance\b|"
     r"\bmissiles?\b|\bICBMs?\b|\bwarships?\b|\bfighter jets?\b|\brocket report\b|\bsubmarines?\b(?! cables?)|\bhelicopters?\b|\bMH-\d+|"
     r"\baircraft carriers?\b|\bartillery\b|\bmunitions?\b|\bsound off\b|\bop-ed\b|"
     r"\d+\s?(%|percent) off\b|\bdeals?\b|\bdiscount\w*|\bon sale\b|\bsale\b|\bbuy two\b|\bgift guide\b|\bblack friday\b|"
@@ -299,7 +299,7 @@ OFFTOPIC_RX = re.compile(
 # Politics: tech stories often have a political angle. Keep the feed factual by allowing only the
 # few most important political stories (they can matter), not a stream of them.
 POLITICAL_RX = re.compile(
-    r"\b(Trump|Biden|Harris|Vance|White House|Congress\w*|Senat\w*|lawmakers?|bipartisan|partisan|GOP|"
+    r"(\bSen\.|\bRep\.|\bsenators?\b)|\b(Trump|Biden|Harris|Vance|White House|Congress\w*|Senat\w*|lawmakers?|bipartisan|partisan|GOP|"
     r"Republicans?|Democrats?|Capitol Hill|hearing|testimony|testif\w*|subpoena\w*|election|campaign|"
     r"administration|governor|Hassett|Lutnick|Musk's politic\w*|culture war)\b", re.I)
 MAX_POLITICAL = 2
@@ -317,8 +317,19 @@ def cap_political(stories: list[dict], limit: int = MAX_POLITICAL) -> list[dict]
     return [s for s in stories if not is_political(s) or id(s) in keep]
 
 
+SPORTS_RX = re.compile(
+    r"\b(sports?|baseball|football|soccer|basketball|hockey|tennis|golf|cricket|rugby|boxing|UFC|wrestling|"
+    r"Olympic\w*|World Cup|Super Bowl|MLB|NFL|NBA|NHL|WNBA|MLS|FIFA|NCAA|ESPN|athletes?|league|playoffs?|"
+    r"championship|tournament|quarterback|pitcher|coach\w*|stadium|transfer window|Formula 1|F1|NASCAR|"
+    r"the (Yankees|Dodgers|Lakers|Warriors|Cowboys|Chiefs|Celtics|Red Sox))\b", re.I)
+SECURITY_TOPICS = {"AI Security", "Vulnerability", "Breach / Attack", "Outage"}
+
+
 def is_tech(s: dict) -> bool:
     if OFFTOPIC_RX.search(s["title"]):
+        return False
+    # Sports stay out unless it's a security or outage story ("Hackers breach NFL ticketing")
+    if SPORTS_RX.search(s["title"]) and s["category"] not in SECURITY_TOPICS:
         return False
     text = " ".join(f"{a['title']} {(a.get('summary') or '')[:300]}" for a in s["members"])
     return s["category"] in TECH_TOPICS or bool(s["companies"]) or bool(TECH_RX.search(text))
